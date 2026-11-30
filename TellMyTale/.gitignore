@@ -1,0 +1,10 @@
+# macOS Finder metadata
+.DS_Store
+
+# Xcode settings specific to each developer
+xcuserdata/
+
+# Local build output
+DerivedData/
+build/
+.build/
