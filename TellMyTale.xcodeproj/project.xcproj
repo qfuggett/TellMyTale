@@ -12,8 +12,21 @@
   },
   "files": [
     { "path": ".gitignore", "target-membership": [ "TellMyTale/resources" ] },
-    { "kind": "folder", "path": "TellMyTale", "target-membership": [ "TellMyTale" ] },
     {
+      "kind": "folder",
+      "path": "TellMyTale",
+      "target-membership": [
+        "TellMyTale",
+      ],
+      "membership-exceptions": [
+        {
+          "target": "TellMyTale",
+          "exclusions": [
+            "Untitled.swift",
+          ],
+        },
+      ],
+    }, {
       "kind": "group",
       "name": "Products",
       "children": [
