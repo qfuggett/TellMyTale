@@ -26,7 +26,7 @@ struct Story: Identifiable {
     let id = UUID()
     var story_id: String
     var type: StoryType
-    var artImage: Data?
+    var artImage: Data? = nil
     var title: String
     var mood: Emotions
 }
@@ -38,3 +38,8 @@ struct User {
 }
 
 let StoryList: [Story] = []
+
+@Observable
+class StoriesManager {
+    var stories: [Story] = []
+}

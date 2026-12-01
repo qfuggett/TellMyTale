@@ -1,17 +1,26 @@
 import SwiftUI
-import Playgrounds
 
 struct ContentView: View {
+//    @Environment(StoriesManager.self) var storyManagerVM
     var body: some View {
-        Text("Hello, world! It's Bryce, This is a test commit. This is a test commit from Noraddin!")
-            .padding()
+        NavigationStack {
+            AllStoriesView()
+        }
     }
 }
 
-#Preview {
+#Preview("Sample stories") {
+    let manager: StoriesManager = {
+        let manager = StoriesManager()
+        manager.stories = [
+            Story(story_id: "preview-1", type: .school,
+                  title: "My School Day", mood: .happy),
+            Story(story_id: "preview-2", type: .sketch,
+                  title: "My Favorite Recess", mood: .excited)
+        ]
+        return manager
+    }()
+    
     ContentView()
-}
-
-#Playground {
-    _ = 1 + 2
+        .environment(manager)
 }
