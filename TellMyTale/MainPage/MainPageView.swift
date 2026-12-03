@@ -11,6 +11,7 @@ import SwiftUI
 struct MainPageView: View {
     var onOpenSketchpad: () -> Void = {}
     var onOpenMyStories: () -> Void = {}
+    var onOpenForParents: () -> Void = {}
 
     var body: some View {
         DesignScreen { scale in
@@ -25,8 +26,8 @@ struct MainPageView: View {
                 AppTileButton(title: "Sketchpad", art: .tileSketchpad, action: onOpenSketchpad)
                     .place(x: 158, y: 180)
 
-                // Coloring Book and For Parents open screens that belong to
-                // other stories; they're shown but not wired up yet.
+                // The Coloring Book belongs to another story; it's shown but
+                // not wired up yet.
                 AppTileButton(title: "Coloring Book", art: .tileColoringBook) {}
                     .place(x: 495, y: 180)
 
@@ -38,8 +39,10 @@ struct MainPageView: View {
                     art: .tileForParents,
                     style: .settings,
                     tileSize: CGSize(width: 119, height: 115),
-                    pillSize: CGSize(width: 137, height: 35)
-                ) {}
+                    pillSize: CGSize(width: 137, height: 35),
+                    isLocked: true,
+                    action: onOpenForParents
+                )
                 .place(x: 832, y: 496)
             }
             .designScaled(scale)

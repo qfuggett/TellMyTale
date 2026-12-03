@@ -21,13 +21,18 @@ struct AppTileButton: View {
     var style: Style = .standard
     var tileSize = CGSize(width: 160, height: 160)
     var pillSize = CGSize(width: 184, height: 48)
+    /// An orange lock badge on the tile, for sections behind the parent password.
+    var isLocked = false
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             Text(title)
         }
-        .buttonStyle(AppTileButtonStyle(art: art, style: style, tileSize: tileSize, pillSize: pillSize))
+        .buttonStyle(
+            AppTileButtonStyle(art: art, style: style, tileSize: tileSize, pillSize: pillSize, isLocked: isLocked)
+        )
+        .accessibilityHint(isLocked ? "Asks for the parent password." : "")
     }
 }
 
@@ -36,6 +41,7 @@ private struct AppTileButtonStyle: ButtonStyle {
     let style: AppTileButton.Style
     let tileSize: CGSize
     let pillSize: CGSize
+    let isLocked: Bool
 
     func makeBody(configuration: Configuration) -> some View {
         let pressed = configuration.isPressed
@@ -55,6 +61,12 @@ private struct AppTileButtonStyle: ButtonStyle {
                 .background(LinearGradient(colors: gradient, startPoint: .top, endPoint: .bottom))
                 .clipShape(tileShape)
                 .overlay(TopHighlight(shape: tileShape))
+                .overlay(alignment: .bottomTrailing) {
+                    if isLocked {
+                        LockBadge(size: tileSize.width * 0.27)
+                            .padding(tileSize.width * 0.07)
+                    }
+                }
                 .shadow(color: Color.navy900.opacity(0.25), radius: 12, x: 0, y: 12)
 
             // Name pill
@@ -71,6 +83,21 @@ private struct AppTileButtonStyle: ButtonStyle {
         .offset(y: pressed ? 2 : 0)
         .contentShape(Rectangle())
         .animation(.easeOut(duration: 0.08), value: pressed)
+    }
+}
+
+/// An orange circle with a navy padlock.
+private struct LockBadge: View {
+    let size: CGFloat
+
+    var body: some View {
+        Image(systemName: "lock.fill")
+            .font(.system(size: size * 0.46, weight: .bold))
+            .foregroundStyle(Color.navy900)
+            .frame(width: size, height: size)
+            .background(Circle().fill(Color.orange500))
+            .overlay(Circle().strokeBorder(Color.navy900, lineWidth: 2.5))
+            .accessibilityHidden(true)
     }
 }
 

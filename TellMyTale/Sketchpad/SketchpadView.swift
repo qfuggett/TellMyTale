@@ -23,11 +23,23 @@ struct SketchpadView: View {
     @State private var selectedTool: Tool = .brush
     @State private var brushColor: Color = .black
     @State private var showingColorWheel = false
-    /// "Today I felt…" opens as soon as the Sketchpad does.
-    @State private var showingMoodPicker = true
+    /// "Today I felt…" opens with the Sketchpad when Mood check-in is on.
+    @State private var showingMoodPicker = false
     @State private var selectedMood: Emotions = .happy
 
+    // Daily time limit and Bedtime lock.
+    @State private var lock: DrawingTimeKeeper.Lock?
+    @State private var showingTimeWarning = false
+    @State private var hasWarned = false
+    @State private var minutesLeft = 2
+
+    /// The story this drawing was saved as, so saving again updates it.
+    @State private var savedStoryID: UUID?
+
     @Environment(StoriesManager.self) private var storiesManager
+    @Environment(ParentSettings.self) private var settings
+    @Environment(DrawingTimeKeeper.self) private var drawingTime
+    @Environment(\.scenePhase) private var scenePhase
 
     // Layout, in design points. The Main button sits above the paper's
     // top-left corner; the paper fills the rest of the height.
@@ -77,11 +89,124 @@ struct SketchpadView: View {
                     }
                     .transition(.opacity)
                 }
+
+                if showingTimeWarning {
+                    TimeWarningPopup(minutesLeft: minutesLeft, scale: scale) {
+                        withAnimation(.easeOut(duration: 0.2)) { showingTimeWarning = false }
+                    }
+                    .transition(.opacity)
+                }
+
+                // Time's up or bedtime: a grown-up unlocks 15 more minutes.
+                if let lock {
+                    PasswordGate(purpose: lock == .bedtime ? .bedtime : .timeUp, scale: scale) {
+                        onGoToMain()
+                    } onSuccess: {
+                        unlockDrawing()
+                    }
+                    .transition(.opacity)
+                }
             }
             .sheet(isPresented: $showingColorWheel) {
                 BrushColorWheel(color: $brushColor, onDone: { showingColorWheel = false })
                     .presentationDetents([.medium])
             }
+        }
+        .onAppear(perform: startDrawing)
+        .task(id: scenePhase) {
+            await countDrawingTime()
+        }
+    }
+
+    // MARK: - Drawing time
+
+    private func startDrawing() {
+        if let reason = drawingTime.lock(settings) {
+            lock = reason
+        } else if settings.moodCheckInOn {
+            showingMoodPicker = true
+        }
+    }
+
+    /// Counts drawing time once a second while the app is in front.
+    private func countDrawingTime() async {
+        guard scenePhase == .active else { return }
+        var last = Date.now
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .seconds(1))
+            let now = Date.now
+            // Capped, so time spent asleep or in the background isn't counted.
+            tick(seconds: min(now.timeIntervalSince(last), 2), now: now)
+            last = now
+        }
+    }
+
+    private func tick(seconds: TimeInterval, now: Date) {
+        guard lock == nil else { return }
+        drawingTime.addDrawingTime(seconds, now: now)
+
+        if let reason = drawingTime.lock(settings, now: now) {
+            saveDrawing()
+            withAnimation(.easeOut(duration: 0.2)) {
+                showingTimeWarning = false
+                showingMoodPicker = false
+                lock = reason
+            }
+        } else if !hasWarned, !showingMoodPicker,
+                  let left = drawingTime.secondsLeft(settings, now: now),
+                  left <= DrawingTimeKeeper.warningLead {
+            hasWarned = true
+            minutesLeft = max(1, Int((left / 60).rounded(.up)))
+            withAnimation(.easeOut(duration: 0.2)) { showingTimeWarning = true }
+        }
+    }
+
+    private func unlockDrawing() {
+        drawingTime.grantExtraTime()
+        hasWarned = false
+        withAnimation(.easeOut(duration: 0.2)) {
+            lock = nil
+            // Locked before anything was drawn: start with the mood check-in.
+            if canvasView.drawing.strokes.isEmpty && settings.moodCheckInOn {
+                showingMoodPicker = true
+            }
+        }
+    }
+
+    // MARK: - Saving
+
+    /// Saves the drawing as a story, or updates the story it was saved as.
+    private func saveDrawing() {
+        let drawing = canvasView.drawing
+        guard !drawing.strokes.isEmpty else { return }
+
+        // The paper's inner box, in the canvas's page points.
+        let page = Self.paperFrame.insetBy(dx: Self.paperBorder, dy: Self.paperBorder)
+        let bounds = CGRect(origin: .zero, size: page.size)
+        var art = UIImage()
+        // Light mode, so PencilKit doesn't flip dark ink to light.
+        UITraitCollection(userInterfaceStyle: .light).performAsCurrent {
+            art = drawing.image(from: bounds, scale: 2)
+        }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 2
+        let picture = UIGraphicsImageRenderer(size: bounds.size, format: format).image { _ in
+            UIColor(Color.paper).setFill()
+            UIRectFill(bounds)
+            art.draw(in: bounds)
+        }
+        let png = picture.pngData()
+
+        if let savedStoryID,
+           var story = storiesManager.stories.first(where: { $0.id == savedStoryID }) {
+            story.artImage = png
+            story.mood = selectedMood
+            storiesManager.update(story)
+        } else {
+            var story = Story(story_id: UUID().uuidString, type: .sketch, title: "My Sketch", mood: selectedMood)
+            story.artImage = png
+            storiesManager.add(story)
+            savedStoryID = story.id
         }
     }
 
@@ -246,13 +371,7 @@ struct SketchpadView: View {
             ) {
                 icon(.toolSave, size: 38)
             } action: {
-                let story = Story(
-                    story_id: UUID().uuidString,
-                    type: .sketch,
-                    title: "My Sketch",
-                    mood: selectedMood
-                )
-                storiesManager.add(story)
+                saveDrawing()
             }
         }
     }
@@ -324,4 +443,6 @@ private struct BrushColorWheel: View {
 #Preview(traits: .landscapeLeft) {
     SketchpadView()
         .environment(StoriesManager())
+        .environment(ParentSettings())
+        .environment(DrawingTimeKeeper())
 }

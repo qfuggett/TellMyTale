@@ -42,6 +42,10 @@ extension Color {
 
     /// Behind popups: the full-screen scrim at 50%, the card's shadow at 35%.
     static let scrim = Color(hex: 0x12203A)
+
+    // Text
+    static let inkMuted = Color(hex: 0x4A5873)   // secondary text: subtitles, captions
+    static let gearGray = Color(hex: 0x4F5562)   // For Parents gear
 }
 
 // MARK: - Type
@@ -62,6 +66,12 @@ extension Font {
     /// Mood tile names: semibold, bold when the tile is selected.
     static func moodLabel(selected: Bool) -> Font {
         rounded(20, selected ? .bold : .semibold)
+    }
+
+    /// Parent-facing text. It follows the reader's text size (Dynamic Type),
+    /// unlike the child screens, which are drawn at a fixed design size.
+    static func parent(_ style: Font.TextStyle, _ weight: Font.Weight) -> Font {
+        .system(style, design: .rounded, weight: weight)
     }
 }
 

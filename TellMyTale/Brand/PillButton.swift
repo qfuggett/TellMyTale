@@ -9,16 +9,43 @@
 import SwiftUI
 
 struct PillButton: View {
+    private enum Icon {
+        case art(ImageResource)
+        case symbol(String)
+    }
+
     let title: String
-    let icon: ImageResource
+    private let icon: Icon
     let action: () -> Void
+
+    /// A pill with one of the brand's icons.
+    init(title: String, icon: ImageResource, action: @escaping () -> Void) {
+        self.title = title
+        self.icon = .art(icon)
+        self.action = action
+    }
+
+    /// A pill with an SF Symbol, drawn bold at 20 pt.
+    init(title: String, systemImage: String, action: @escaping () -> Void) {
+        self.title = title
+        self.icon = .symbol(systemImage)
+        self.action = action
+    }
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: 8) {
-                Image(icon)
-                    .resizable()
-                    .frame(width: 26, height: 26)
+                switch icon {
+                case .art(let art):
+                    Image(art)
+                        .resizable()
+                        .frame(width: 26, height: 26)
+                case .symbol(let name):
+                    Image(systemName: name)
+                        .font(.system(size: 20, weight: .bold))
+                        .foregroundStyle(Color.navy900)
+                        .frame(width: 26, height: 26)
+                }
                 Text(title)
                     .font(.buttonMedium)
                     .foregroundStyle(Color.navy900)

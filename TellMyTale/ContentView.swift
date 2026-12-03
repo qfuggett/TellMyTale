@@ -7,24 +7,57 @@ enum AppScreen: Hashable {
     case main
     case sketchpad
     case myStories
+    case forParents
 }
 
 struct ContentView: View {
     @State private var screen: AppScreen = .main
+    @State private var showingParentGate = false
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
-        switch screen {
-        case .main:
-            MainPageView(
-                onOpenSketchpad: { screen = .sketchpad },
-                onOpenMyStories: { screen = .myStories }
-            )
-        case .sketchpad:
-            SketchpadView(onGoToMain: { screen = .main })
-        case .myStories:
-            NavigationStack {
-                AllStoriesView()
+        ZStack {
+            switch screen {
+            case .main:
+                MainPageView(
+                    onOpenSketchpad: { screen = .sketchpad },
+                    onOpenMyStories: { screen = .myStories },
+                    onOpenForParents: { setParentGate(shown: true) }
+                )
+            case .sketchpad:
+                SketchpadView(onGoToMain: { screen = .main })
+            case .myStories:
+                NavigationStack {
+                    AllStoriesView()
+                }
+            case .forParents:
+                ForParentsView(onDone: { screen = .main })
             }
+
+            // "Grown-ups only", over the Main Page.
+            if showingParentGate {
+                DesignScaleReader { scale in
+                    PasswordGate(purpose: .openSettings, scale: scale) {
+                        setParentGate(shown: false)
+                    } onSuccess: {
+                        showingParentGate = false
+                        screen = .forParents
+                    }
+                }
+                .transition(.opacity)
+            }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            // Settings lock again whenever the app goes to the background.
+            if phase == .background && screen == .forParents {
+                screen = .main
+            }
+        }
+    }
+
+    private func setParentGate(shown: Bool) {
+        withAnimation(.easeOut(duration: 0.2)) {
+            showingParentGate = shown
         }
     }
 }
@@ -32,6 +65,8 @@ struct ContentView: View {
 #Preview(traits: .landscapeLeft) {
     ContentView()
         .environment(StoriesManager())
+        .environment(ParentSettings())
+        .environment(DrawingTimeKeeper())
 }
 
 #Preview("Sample stories") {

@@ -48,8 +48,10 @@ struct Popup<Content: View>: View {
     }
 }
 
-/// The popups' round close button: 52 pt, sky-050, `close.svg` at 24.
+/// The popups' round close button: 52 pt, `close.svg` at 24. Sky-050 on
+/// sky-050 cards; white with a 3 pt navy edge on white cards, so it shows.
 struct PopupCloseButton: View {
+    var bordered = false
     let action: () -> Void
 
     var body: some View {
@@ -58,7 +60,12 @@ struct PopupCloseButton: View {
                 .resizable()
                 .frame(width: 24, height: 24)
                 .frame(width: 52, height: 52)
-                .background(Circle().fill(Color.sky050))
+                .background(Circle().fill(bordered ? Color.white : Color.sky050))
+                .overlay {
+                    if bordered {
+                        Circle().strokeBorder(Color.navy900, lineWidth: 3)
+                    }
+                }
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)

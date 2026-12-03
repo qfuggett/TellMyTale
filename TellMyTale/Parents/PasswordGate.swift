@@ -1,0 +1,377 @@
+//
+//  PasswordGate.swift
+//  TellMyTale
+//
+//  "Grown-ups only": the parent password popup. It guards For Parents and
+//  unlocks drawing after the time limit or at bedtime. The first time, it
+//  has the grown-up make the password; it also changes and resets it.
+//
+
+import SwiftUI
+
+struct PasswordGate: View {
+    enum Purpose {
+        case openSettings, timeUp, bedtime, changePassword
+    }
+
+    let purpose: Purpose
+    /// The design scale, from `DesignScreen` or `DesignScaleReader`.
+    let scale: CGFloat
+    let onCancel: () -> Void
+    let onSuccess: () -> Void
+
+    private enum Step: Equatable {
+        case enter
+        case pickNew
+        case confirmNew(String)
+    }
+
+    @State private var step: Step
+    @State private var digits = ""
+    /// Replaces the instruction after a wrong or mismatched password.
+    @State private var problem: String?
+    @State private var wrongTries = 0
+    @State private var isLockedOut = false
+    @State private var isChecking = false
+    @State private var isResetting = false
+    @State private var shakes: CGFloat = 0
+    @FocusState private var hasKeyboardFocus: Bool
+
+    private let biometry = ParentAuth.biometry
+    private static let maxWrongTries = 5
+
+    init(
+        purpose: Purpose,
+        scale: CGFloat,
+        onCancel: @escaping () -> Void,
+        onSuccess: @escaping () -> Void
+    ) {
+        self.purpose = purpose
+        self.scale = scale
+        self.onCancel = onCancel
+        self.onSuccess = onSuccess
+        _step = State(initialValue: ParentPassword.isSet ? .enter : .pickNew)
+    }
+
+    var body: some View {
+        Popup(
+            width: 516,
+            padding: EdgeInsets(top: 32, leading: 40, bottom: 16, trailing: 40),
+            scale: scale
+        ) {
+            VStack(spacing: 0) {
+                lockBadge
+
+                Text("Grown-ups only")
+                    .font(.rounded(34, .heavy))
+                    .foregroundStyle(Color.navy900)
+                    .padding(.top, 18)
+                    .accessibilityAddTraits(.isHeader)
+
+                Text(problem ?? instruction)
+                    .font(.rounded(18, .semibold))
+                    .foregroundStyle(problem == nil ? Color.inkMuted : Color.navy900)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 4)
+
+                dots
+                    .modifier(Shake(amount: shakes))
+                    .padding(.top, 24)
+
+                keypad
+                    .padding(.top, 24)
+
+                forgotPassword
+                    .padding(.top, 6)
+            }
+            // Full card width, so the close button stays put when the
+            // message underneath the title gets shorter.
+            .frame(maxWidth: .infinity)
+            .overlay(alignment: .topTrailing) {
+                // 24 pt from the card's outer edge.
+                PopupCloseButton(bordered: true, action: onCancel)
+                    .accessibilityLabel("Cancel")
+                    .offset(x: 20, y: -12)
+            }
+        }
+        // A hardware keyboard can type the digits too.
+        .focusable()
+        .focused($hasKeyboardFocus)
+        .focusEffectDisabled()
+        .onKeyPress(characters: .decimalDigits, phases: .down) { key in
+            press(String(key.characters.prefix(1)))
+            return .handled
+        }
+        .onKeyPress(.delete, phases: .down) { _ in
+            deleteLast()
+            return .handled
+        }
+        .onKeyPress(.escape, phases: .down) { _ in
+            onCancel()
+            return .handled
+        }
+        .onAppear { hasKeyboardFocus = true }
+    }
+
+    // MARK: - Text
+
+    private var instruction: String {
+        switch step {
+        case .enter:
+            switch purpose {
+            case .openSettings: "Enter your parent password to open settings."
+            case .timeUp: "Drawing time is up for today. Enter your parent password to add 15 minutes."
+            case .bedtime: "It's bedtime. Enter your parent password to add 15 minutes."
+            case .changePassword: "Enter your current parent password."
+            }
+        case .pickNew:
+            purpose == .changePassword || isResetting
+                ? "Pick 6 new numbers."
+                : "Make a parent password: pick 6 numbers only grown-ups know."
+        case .confirmNew:
+            "Type the same 6 numbers again."
+        }
+    }
+
+    // MARK: - Pieces
+
+    private var lockBadge: some View {
+        Image(systemName: "lock.fill")
+            .font(.system(size: 26, weight: .bold))
+            .foregroundStyle(Color.navy900)
+            .frame(width: 64, height: 64)
+            .background(Circle().fill(Color.orange500))
+            .overlay(Circle().strokeBorder(Color.navy900, lineWidth: 4))
+            .background(Circle().fill(Color.navy900).offset(y: 4))
+            .accessibilityHidden(true)
+    }
+
+    /// Navy ring + fill, so they read without color.
+    private var dots: some View {
+        HStack(spacing: 12) {
+            ForEach(0..<ParentPassword.length, id: \.self) { index in
+                Circle()
+                    .fill(index < digits.count ? Color.navy900 : Color.white)
+                    .overlay(Circle().strokeBorder(Color.navy900, lineWidth: 2.5))
+                    .frame(width: 16, height: 16)
+            }
+        }
+        // Never speak the digits.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Password")
+        .accessibilityValue("\(digits.count) of \(ParentPassword.length) digits entered")
+        .accessibilityAddTraits(.updatesFrequently)
+    }
+
+    private var keypad: some View {
+        Grid(horizontalSpacing: 22, verticalSpacing: 12) {
+            ForEach([["1", "2", "3"], ["4", "5", "6"], ["7", "8", "9"]], id: \.self) { row in
+                GridRow {
+                    ForEach(row, id: \.self) { digit in
+                        digitKey(digit)
+                    }
+                }
+            }
+            GridRow {
+                biometryKey
+                digitKey("0")
+                iconKey("delete.left", size: 30, label: "Delete", action: deleteLast)
+            }
+        }
+        .disabled(isLockedOut || isChecking)
+        .opacity(isLockedOut ? 0.4 : 1)
+    }
+
+    private func digitKey(_ digit: String) -> some View {
+        Button(digit) { press(digit) }
+            .buttonStyle(KeypadKeyStyle())
+            .accessibilityAddTraits(.isKeyboardKey)
+    }
+
+    @ViewBuilder
+    private var biometryKey: some View {
+        if step == .enter, let biometry {
+            iconKey(biometry.symbol, size: 34, label: "Use \(biometry.name)") {
+                Task {
+                    if await ParentAuth.unlockWithBiometrics() { passed() }
+                }
+            }
+        } else {
+            Color.clear
+                .frame(width: 72, height: 72)
+                .accessibilityHidden(true)
+        }
+    }
+
+    private func iconKey(
+        _ symbol: String,
+        size: CGFloat,
+        label: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: size, weight: .medium))
+                .foregroundStyle(Color.navy900)
+                .frame(width: 72, height: 72)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+
+    @ViewBuilder
+    private var forgotPassword: some View {
+        if step == .enter {
+            Button("Forgot password?", action: resetWithDevicePasscode)
+                .font(.rounded(16, .bold))
+                .underline()
+                .foregroundStyle(Color.navy900)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
+                .buttonStyle(.plain)
+                .accessibilityRemoveTraits(.isButton)
+                .accessibilityAddTraits(.isLink)
+        } else {
+            // Keeps the card the same height on every step.
+            Color.clear.frame(height: 44)
+        }
+    }
+
+    // MARK: - Actions
+
+    private func press(_ digit: String) {
+        guard !digit.isEmpty, digits.count < ParentPassword.length, !isLockedOut, !isChecking else { return }
+        problem = nil
+        digits += digit
+        if digits.count == ParentPassword.length { submit() }
+    }
+
+    private func deleteLast() {
+        guard !digits.isEmpty, !isChecking else { return }
+        digits.removeLast()
+    }
+
+    private func submit() {
+        let entered = digits
+        isChecking = true
+        Task {
+            // Let the last dot fill in before moving on.
+            try? await Task.sleep(for: .milliseconds(250))
+            isChecking = false
+
+            switch step {
+            case .enter:
+                if ParentPassword.matches(entered) {
+                    wrongTries = 0
+                    passed()
+                } else {
+                    wrongTries += 1
+                    if wrongTries >= Self.maxWrongTries {
+                        lockOut()
+                    } else {
+                        fail("That's not it. Try again.")
+                    }
+                }
+            case .pickNew:
+                digits = ""
+                step = .confirmNew(entered)
+            case .confirmNew(let first):
+                if entered != first {
+                    step = .pickNew
+                    fail("Those didn't match. Pick 6 numbers again.")
+                } else if ParentPassword.set(entered) {
+                    onSuccess()
+                } else {
+                    step = .pickNew
+                    fail("The password couldn't be saved. Try again.")
+                }
+            }
+        }
+    }
+
+    /// The right password (or Face ID) was given.
+    private func passed() {
+        if purpose == .changePassword {
+            digits = ""
+            step = .pickNew
+        } else {
+            onSuccess()
+        }
+    }
+
+    private func fail(_ message: String) {
+        digits = ""
+        problem = message
+        withAnimation(.linear(duration: 0.4)) { shakes += 1 }
+        AccessibilityNotification.Announcement(message).post()
+    }
+
+    private func lockOut() {
+        let message = "Too many tries. Wait 30 seconds."
+        digits = ""
+        isLockedOut = true
+        problem = message
+        withAnimation(.linear(duration: 0.4)) { shakes += 1 }
+        AccessibilityNotification.Announcement(message).post()
+        Task {
+            try? await Task.sleep(for: .seconds(30))
+            isLockedOut = false
+            wrongTries = 0
+            problem = nil
+        }
+    }
+
+    private func resetWithDevicePasscode() {
+        Task {
+            switch await ParentAuth.confirmDeviceOwner() {
+            case .confirmed:
+                isResetting = true
+                isLockedOut = false
+                wrongTries = 0
+                digits = ""
+                problem = nil
+                step = .pickNew
+            case .noPasscode:
+                problem = "To reset it, this iPad needs a passcode. Add one in Settings first."
+            case .cancelled:
+                break
+            }
+        }
+    }
+}
+
+/// A 72 pt round number key: sky-050 with a 3 pt navy edge.
+private struct KeypadKeyStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.rounded(30, .bold))
+            .foregroundStyle(Color.navy900)
+            .frame(width: 72, height: 72)
+            .background(Circle().fill(configuration.isPressed ? Color.orange100 : Color.sky050))
+            .overlay(Circle().strokeBorder(Color.navy900, lineWidth: 3))
+            .contentShape(Circle())
+    }
+}
+
+/// Shakes side to side once for each whole step of `amount`.
+private struct Shake: GeometryEffect {
+    var amount: CGFloat
+
+    var animatableData: CGFloat {
+        get { amount }
+        set { amount = newValue }
+    }
+
+    func effectValue(size: CGSize) -> ProjectionTransform {
+        ProjectionTransform(CGAffineTransform(translationX: 10 * sin(amount * .pi * 6), y: 0))
+    }
+}
+
+#Preview(traits: .landscapeLeft) {
+    DesignScaleReader { scale in
+        PasswordGate(purpose: .openSettings, scale: scale, onCancel: {}, onSuccess: {})
+    }
+    .background(Color.sky050)
+}

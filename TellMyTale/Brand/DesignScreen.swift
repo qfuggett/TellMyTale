@@ -17,10 +17,7 @@ struct DesignScreen<Background: View, Content: View>: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let scale = min(
-                proxy.size.width / Design.screenSize.width,
-                proxy.size.height / Design.screenSize.height
-            )
+            let scale = Design.scale(for: proxy.size)
             ZStack {
                 background(scale)
                 content(scale)
@@ -29,6 +26,27 @@ struct DesignScreen<Background: View, Content: View>: View {
         }
         .ignoresSafeArea()
         .statusBarHidden()
+    }
+}
+
+extension Design {
+    /// How much to scale the 1180 × 820 design to fit `size`.
+    static func scale(for size: CGSize) -> CGFloat {
+        min(size.width / screenSize.width, size.height / screenSize.height)
+    }
+}
+
+/// Full-screen space for a popup shown outside a `DesignScreen`, such as over
+/// a whole page. Passes in the design scale.
+struct DesignScaleReader<Content: View>: View {
+    @ViewBuilder var content: (CGFloat) -> Content
+
+    var body: some View {
+        GeometryReader { proxy in
+            content(Design.scale(for: proxy.size))
+                .frame(width: proxy.size.width, height: proxy.size.height)
+        }
+        .ignoresSafeArea()
     }
 }
 
