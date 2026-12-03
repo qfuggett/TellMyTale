@@ -21,6 +21,8 @@ struct SketchpadView: View {
 
     @State private var canvasView = PKCanvasView()
     @State private var selectedTool: Tool = .brush
+    @State private var brushColor: Color = .black
+    @State private var showingColorWheel = false
     @State private var showingMoodPicker = false
     @State private var selectedMood: Emotions = .happy
 
@@ -69,6 +71,10 @@ struct SketchpadView: View {
                 }
                 .presentationDetents([.large])
             }
+            .sheet(isPresented: $showingColorWheel) {
+                BrushColorWheel(color: $brushColor, onDone: { showingColorWheel = false })
+                    .presentationDetents([.medium])
+            }
         }
     }
 
@@ -104,7 +110,7 @@ struct SketchpadView: View {
         case .eraser:
             PKEraserTool(.bitmap, width: 30)
         case .brush, .text, .fill, .shapes:
-            PKInkingTool(.pen, color: .black, width: 8)
+            PKInkingTool(.pen, color: UIColor(brushColor), width: 8)
         }
     }
 
@@ -193,6 +199,7 @@ struct SketchpadView: View {
                     icon(.toolBrush, size: 38)
                 } action: {
                     selectedTool = .brush
+                    showingColorWheel = true
                 }
 
                 ToolButton(
@@ -276,7 +283,32 @@ private struct TextToolIcon: View {
     }
 }
 
+private struct BrushColorWheel: View {
+    @Binding var color: Color
+    var onDone: () -> Void
+
+    var body: some View {
+        VStack(spacing: 20) {
+            Text("Brush Color")
+                .font(.appTitle)
+                .foregroundStyle(Color.navy900)
+
+            ColorPicker("Pick a color", selection: $color, supportsOpacity: true)
+                .labelsHidden()
+                .scaleEffect(1.2)
+
+            Button("Done", action: onDone)
+                .font(.buttonMedium)
+                .foregroundStyle(.white)
+                .frame(width: 140, height: 44)
+                .background(Capsule().fill(Color.orange500))
+                .overlay(Capsule().stroke(Color.navy900, lineWidth: 3))
+                .hardShadow(.orange700, y: 3)
+        }
+        .padding(24)
+    }
+}
+
 #Preview(traits: .landscapeLeft) {
     SketchpadView()
 }
-

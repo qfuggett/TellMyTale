@@ -52,6 +52,7 @@ struct EmojiMoodPicker: View {
                             .foregroundColor(Color.navy900)
                             .frame(width: 32, height: 32)
                     }
+                    .hardShadow(Color.orange700, y: 2)
                     .accessibilityLabel("Close")
                 }
                 
@@ -61,14 +62,14 @@ struct EmojiMoodPicker: View {
                     .multilineTextAlignment(.center)
                 
                 LazyVGrid(columns: columns, spacing: 16) {
-                    ForEach(Emotions.allCases, id: \.self) { emotion in
+                    ForEach(Emotions.allCases, id: \.self) { mood in
                         Button {
-                            onSelect(emotion)
+                            onSelect(mood)
                         } label: {
                             VStack(spacing: 8) {
-                                Text(emotion.emoji)
+                                Text(mood.emoji)
                                     .font(.system(size: 48))
-                                Text(emotion.displayName)
+                                Text(mood.displayName)
                                     .font(.buttonMedium)
                                     .foregroundColor(Color.navy900)
                             }
@@ -77,7 +78,7 @@ struct EmojiMoodPicker: View {
                                 RoundedRectangle(cornerRadius: 16)
                                     .stroke(Color.navy900, lineWidth: 2)
                                     .background(
-                                        hoveredEmotion == emotion ?
+                                        hoveredEmotion == mood ?
                                         RoundedRectangle(cornerRadius: 16).fill(Color.orange100) :
                                         RoundedRectangle(cornerRadius: 16).fill(Color.white)
                                     )
@@ -85,9 +86,9 @@ struct EmojiMoodPicker: View {
                         }
                         .buttonStyle(PlainButtonStyle())
                         .onHover { hovering in
-                            hoveredEmotion = hovering ? emotion : nil
+                            hoveredEmotion = hovering ? mood : nil
                         }
-                        .accessibilityLabel(emotion.displayName)
+                        .accessibilityLabel(mood.displayName)
                     }
                 }
             }
@@ -100,5 +101,7 @@ struct EmojiMoodPicker: View {
             )
             .padding(32)
         }
+        .frame(maxWidth: 620)
+        .frame(maxHeight: 520)
     }
 }
