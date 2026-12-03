@@ -21,6 +21,10 @@ struct SketchpadView: View {
 
     @State private var canvasView = PKCanvasView()
     @State private var selectedTool: Tool = .brush
+    @State private var showingMoodPicker = false
+    @State private var selectedMood: Emotions = .happy
+
+    @Environment(StoriesManager.self) private var storiesManager
 
     // Layout, in design points. The Main button sits above the paper's
     // top-left corner; the paper fills the rest of the height.
@@ -57,6 +61,13 @@ struct SketchpadView: View {
                         .place(x: 1040, y: 0)
                 }
                 .designScaled(scale)
+            }
+            .sheet(isPresented: $showingMoodPicker) {
+                EmojiMoodPicker(onClose: { showingMoodPicker = false }) { mood in
+                    selectedMood = mood
+                    showingMoodPicker = false
+                }
+                .presentationDetents([.large])
             }
         }
     }
@@ -210,7 +221,9 @@ struct SketchpadView: View {
                 look: .moods
             ) {
                 icon(.moodsButtonFace, size: 50)
-            } action: {}
+            } action: {
+                showingMoodPicker = true
+            }
 
             // Saving is its own story.
             ToolButton(
@@ -219,7 +232,15 @@ struct SketchpadView: View {
                 look: .action
             ) {
                 icon(.toolSave, size: 38)
-            } action: {}
+            } action: {
+                let story = Story(
+                    story_id: UUID().uuidString,
+                    type: .sketch,
+                    title: "My Sketch",
+                    mood: selectedMood
+                )
+                storiesManager.add(story)
+            }
         }
     }
 
@@ -258,3 +279,4 @@ private struct TextToolIcon: View {
 #Preview(traits: .landscapeLeft) {
     SketchpadView()
 }
+

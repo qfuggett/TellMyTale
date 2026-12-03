@@ -7,23 +7,17 @@
 import SwiftUI
 import Foundation
 
-enum Emotions {
-    case happy
-    case mad
-    case sad
-    case excited
-    case calm
-    case silly
-    case scared
-    case tired
+enum Emotions: String, Codable, CaseIterable {
+    case happy, mad, sad, excited, calm, silly, scared, tired
 }
 
-enum StoryType {
+enum StoryType: String, Codable {
     case sketch
     case school
 }
-struct Story: Identifiable {
-    let id = UUID()
+
+struct Story: Identifiable, Codable {
+    var id: UUID = UUID()
     var story_id: String
     var type: StoryType
     var artImage: Data? = nil
@@ -37,9 +31,44 @@ struct User {
     var time_limit: Double
 }
 
-let StoryList: [Story] = []
-
 @Observable
 class StoriesManager {
-    var stories: [Story] = []
+    private let storageKey = "stories.storage.v1"
+
+    var stories: [Story] = [] {
+        didSet { save() }
+    }
+
+    init() {
+        load()
+    }
+
+    func add(_ story: Story) {
+        stories.append(story)
+    }
+
+    func update(_ story: Story) {
+        if let idx = stories.firstIndex(where: { $0.id == story.id }) {
+            stories[idx] = story
+        }
+    }
+
+    private func save() {
+        do {
+            let data = try JSONEncoder().encode(stories)
+            UserDefaults.standard.set(data, forKey: storageKey)
+        } catch {
+            print("Failed to save stories: \(error)")
+        }
+    }
+
+    private func load() {
+        guard let data = UserDefaults.standard.data(forKey: storageKey) else { return }
+        do {
+            stories = try JSONDecoder().decode([Story].self, from: data)
+        } catch {
+            print("Failed to load stories: \(error)")
+            stories = []
+        }
+    }
 }
