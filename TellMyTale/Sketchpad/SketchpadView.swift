@@ -8,12 +8,13 @@
 //
 
 import PencilKit
+import UIKit
 import SwiftUI
 
 struct SketchpadView: View {
     /// The drawing tools in the rail. Exactly one is selected at a time.
     enum Tool {
-        case text, fill, brush, eraser, shapes
+        case text, fill, brush, pencil, eraser, shapes
     }
 
     /// Returns to the Main Page.
@@ -241,6 +242,8 @@ struct SketchpadView: View {
         switch selectedTool {
         case .eraser:
             PKEraserTool(.bitmap, width: 30)
+        case .pencil:
+            PKInkingTool(.pencil, color: .black, width: 4)
         case .brush, .text, .fill, .shapes:
             PKInkingTool(.pen, color: UIColor(brushColor), width: 8)
         }
@@ -335,6 +338,19 @@ struct SketchpadView: View {
                 }
 
                 ToolButton(
+                    title: "Pencil",
+                    shape: .percent([50, 46, 54, 50], [48, 54, 46, 52]), tilt: 2,
+                    look: look(for: .pencil)
+                ) {
+                    Image(systemName: "pencil")
+                        .resizable()
+                        .frame(width: 34, height: 34)
+                        .foregroundStyle(Color.navy900)
+                } action: {
+                    selectedTool = .pencil
+                }
+
+                ToolButton(
                     title: "Eraser",
                     shape: .percent([50, 46, 54, 50], [48, 54, 46, 52]), tilt: 4,
                     look: look(for: .eraser)
@@ -371,7 +387,15 @@ struct SketchpadView: View {
             ) {
                 icon(.toolSave, size: 38)
             } action: {
-                saveDrawing()
+                let artData = captureDrawingImageData()
+                let story = Story(
+                    story_id: UUID().uuidString,
+                    type: .sketch,
+                    artImage: artData,
+                    title: "My Sketch",
+                    mood: selectedMood
+                )
+                storiesManager.add(story)
             }
         }
     }
@@ -390,6 +414,12 @@ struct SketchpadView: View {
         Image(art)
             .resizable()
             .frame(width: size, height: size)
+    }
+    
+    private func captureDrawingImageData(scale: CGFloat = 2.0) -> Data? {
+        let inner = Self.paperFrame.insetBy(dx: Self.paperBorder, dy: Self.paperBorder)
+        let image = canvasView.drawing.image(from: CGRect(origin: .zero, size: inner.size), scale: scale)
+        return image.pngData()
     }
 }
 
@@ -419,14 +449,19 @@ private struct BrushColorWheel: View {
     var onDone: () -> Void
 
     var body: some View {
-        VStack(spacing: 20) {
+        VStack(spacing: 16) {
             Text("Brush Color")
                 .font(.appTitle)
                 .foregroundStyle(Color.navy900)
 
-            ColorPicker("Pick a color", selection: $color, supportsOpacity: true)
-                .labelsHidden()
-                .scaleEffect(1.2)
+            // Embedded system color picker (supports Grid/Spectrum/Sliders tabs)
+            EmbeddedColorPicker(color: $color)
+                .frame(height: 360)
+                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .stroke(Color.navy900, lineWidth: 2)
+                )
 
             Button("Done", action: onDone)
                 .font(.buttonMedium)
@@ -436,7 +471,47 @@ private struct BrushColorWheel: View {
                 .overlay(Capsule().stroke(Color.navy900, lineWidth: 3))
                 .hardShadow(.orange700, y: 3)
         }
-        .padding(24)
+        .padding(20)
+        .frame(maxWidth: 620)
+    }
+}
+
+private struct EmbeddedColorPicker: UIViewControllerRepresentable {
+    @Binding var color: Color
+
+    func makeUIViewController(context: Context) -> UIColorPickerViewController {
+        let vc = UIColorPickerViewController()
+        vc.supportsAlpha = true
+        vc.selectedColor = UIColor(color)
+        vc.delegate = context.coordinator
+        return vc
+    }
+
+    func updateUIViewController(_ uiViewController: UIColorPickerViewController, context: Context) {
+        let uiColor = UIColor(color)
+        if uiViewController.selectedColor != uiColor {
+            uiViewController.selectedColor = uiColor
+        }
+    }
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(parent: self)
+    }
+
+    class Coordinator: NSObject, UIColorPickerViewControllerDelegate {
+        var parent: EmbeddedColorPicker
+
+        init(parent: EmbeddedColorPicker) {
+            self.parent = parent
+        }
+
+        func colorPickerViewControllerDidSelectColor(_ viewController: UIColorPickerViewController) {
+            parent.color = Color(viewController.selectedColor)
+        }
+
+        func colorPickerViewControllerDidFinish(_ viewController: UIColorPickerViewController) {
+            parent.color = Color(viewController.selectedColor)
+        }
     }
 }
 
