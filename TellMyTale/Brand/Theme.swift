@@ -39,6 +39,9 @@ extension Color {
     static let paper = Color(hex: 0xF6F3F3)      // Sketchpad paper
     static let tileGrayTop = Color(hex: 0xE6E9EE)
     static let tileGrayBottom = Color(hex: 0x9AA1AC)
+
+    /// Behind popups: the full-screen scrim at 50%, the card's shadow at 35%.
+    static let scrim = Color(hex: 0x12203A)
 }
 
 // MARK: - Type
@@ -50,9 +53,16 @@ extension Font {
     }
 
     static let appTitle = rounded(44, .bold)
+    static let dialogTitle = rounded(40, .bold)
     static let tileLabel = rounded(22, .semibold)
+    static let buttonLarge = rounded(24, .bold)
     static let buttonMedium = rounded(19, .bold)
     static let toolLabel = rounded(15, .bold)
+
+    /// Mood tile names: semibold, bold when the tile is selected.
+    static func moodLabel(selected: Bool) -> Font {
+        rounded(20, selected ? .bold : .semibold)
+    }
 }
 
 // MARK: - Layout

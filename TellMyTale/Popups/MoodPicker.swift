@@ -1,0 +1,144 @@
+//
+//  MoodPicker.swift
+//  TellMyTale
+//
+//  The "Today I felt…" popup. It opens when the Sketchpad opens and again
+//  from the Moods button. See Screen specs → 3a.
+//
+
+import SwiftUI
+
+extension Emotions {
+    /// The mood's word, always shown with its face so the mood never
+    /// depends on color alone.
+    var displayName: String {
+        switch self {
+        case .happy: "Happy"
+        case .mad: "Mad"
+        case .sad: "Sad"
+        case .excited: "Excited"
+        case .calm: "Calm"
+        case .silly: "Silly"
+        case .scared: "Scared"
+        case .tired: "Tired"
+        }
+    }
+
+    /// The mood's face from the brand guide (`mood-*.svg`).
+    var face: ImageResource {
+        switch self {
+        case .happy: .moodHappy
+        case .mad: .moodMad
+        case .sad: .moodSad
+        case .excited: .moodExcited
+        case .calm: .moodCalm
+        case .silly: .moodSilly
+        case .scared: .moodScared
+        case .tired: .moodTired
+        }
+    }
+}
+
+struct MoodPicker: View {
+    /// The design scale, from `DesignScreen`.
+    let scale: CGFloat
+    /// Closes the popup without changing the mood.
+    let onClose: () -> Void
+    /// Called with the chosen mood when the child taps "Let's draw!".
+    let onConfirm: (Emotions) -> Void
+
+    /// The highlighted tile. It's only saved when the child taps "Let's draw!".
+    @State private var choice: Emotions
+
+    init(
+        mood: Emotions,
+        scale: CGFloat,
+        onClose: @escaping () -> Void,
+        onConfirm: @escaping (Emotions) -> Void
+    ) {
+        _choice = State(initialValue: mood)
+        self.scale = scale
+        self.onClose = onClose
+        self.onConfirm = onConfirm
+    }
+
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 16), count: 4)
+
+    var body: some View {
+        Popup(
+            width: 720,
+            padding: EdgeInsets(top: 36, leading: 40, bottom: 40, trailing: 40),
+            fill: .sky050,
+            scale: scale
+        ) {
+            VStack(spacing: 26) {
+                HStack(spacing: 16) {
+                    Text("Today I felt…")
+                        .font(.dialogTitle)
+                        .foregroundStyle(Color.navy900)
+                        .frame(maxWidth: .infinity)
+                        .accessibilityAddTraits(.isHeader)
+
+                    PopupCloseButton(action: onClose)
+                }
+
+                // `Emotions` lists the moods in the design's order:
+                // Happy, Mad, Sad, Excited / Calm, Silly, Scared, Tired.
+                LazyVGrid(columns: columns, spacing: 16) {
+                    ForEach(Emotions.allCases, id: \.self) { mood in
+                        MoodTile(mood: mood, isSelected: mood == choice) {
+                            choice = mood
+                        }
+                    }
+                }
+
+                PrimaryButton(title: "Let’s draw!") {
+                    onConfirm(choice)
+                }
+            }
+        }
+    }
+}
+
+/// One choice in the picker: the mood's face above its word.
+private struct MoodTile: View {
+    let mood: Emotions
+    let isSelected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 26)
+
+        Button(action: action) {
+            VStack(spacing: 8) {
+                Image(mood.face)
+                    .resizable()
+                    .frame(width: 76, height: 76)
+                Text(mood.displayName)
+                    .font(.moodLabel(selected: isSelected))
+                    .foregroundStyle(Color.navy900)
+                    .frame(height: 24)
+            }
+            // 14 / 8 / 12 inside a 4 pt border.
+            .padding(EdgeInsets(top: 18, leading: 12, bottom: 16, trailing: 12))
+            .frame(maxWidth: .infinity)
+            // Unselected tiles match the card, so they have no visible edge.
+            // That's the design as drawn; it notes white tiles would separate them.
+            .background(shape.fill(isSelected ? Color.orange100 : Color.sky050))
+            .overlay(shape.strokeBorder(isSelected ? Color.orange500 : Color.sky050, lineWidth: 4))
+            .contentShape(shape)
+            .animation(.easeOut(duration: 0.12), value: isSelected)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(mood.displayName)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+#Preview(traits: .landscapeLeft) {
+    DesignScreen { scale in
+        DottedBackground(fill: .skyDesk, dot: .skyDeskDot, spacing: 30, diameter: 2, scale: scale)
+    } content: { scale in
+        MoodPicker(mood: .happy, scale: scale, onClose: {}, onConfirm: { _ in })
+    }
+}

@@ -23,7 +23,8 @@ struct SketchpadView: View {
     @State private var selectedTool: Tool = .brush
     @State private var brushColor: Color = .black
     @State private var showingColorWheel = false
-    @State private var showingMoodPicker = false
+    /// "Today I felt…" opens as soon as the Sketchpad does.
+    @State private var showingMoodPicker = true
     @State private var selectedMood: Emotions = .happy
 
     @Environment(StoriesManager.self) private var storiesManager
@@ -39,37 +40,43 @@ struct SketchpadView: View {
         DesignScreen { scale in
             DottedBackground(fill: .skyDesk, dot: .skyDeskDot, spacing: 30, diameter: 2, scale: scale)
         } content: { scale in
-            ZStack(alignment: .topLeading) {
-                // 1. Paper, drawn at design size and scaled.
+            ZStack {
                 ZStack(alignment: .topLeading) {
-                    paper.place(x: Self.paperFrame.minX, y: Self.paperFrame.minY)
+                    // 1. Paper, drawn at design size and scaled.
+                    ZStack(alignment: .topLeading) {
+                        paper.place(x: Self.paperFrame.minX, y: Self.paperFrame.minY)
+                    }
+                    .designScaled(scale)
+
+                    // 2. The drawing canvas sits on the paper's inner box. It isn't
+                    //    scaled like the rest so strokes stay sharp; it zooms instead.
+                    drawingCanvas(scale: scale)
+
+                    // 3. Spiral, tape and the controls sit on top of the drawing.
+                    ZStack(alignment: .topLeading) {
+                        decorations
+
+                        PillButton(title: "Main", icon: .home, action: onGoToMain)
+                            .accessibilityLabel("Main page")
+                            .place(x: Self.mainButtonOrigin.x, y: Self.mainButtonOrigin.y)
+
+                        toolRail
+                            .frame(width: 120, height: Design.screenSize.height)
+                            .place(x: 1040, y: 0)
+                    }
+                    .designScaled(scale)
                 }
-                .designScaled(scale)
 
-                // 2. The drawing canvas sits on the paper's inner box. It isn't
-                //    scaled like the rest so strokes stay sharp; it zooms instead.
-                drawingCanvas(scale: scale)
-
-                // 3. Spiral, tape and the controls sit on top of the drawing.
-                ZStack(alignment: .topLeading) {
-                    decorations
-
-                    PillButton(title: "Main", icon: .home, action: onGoToMain)
-                        .accessibilityLabel("Main page")
-                        .place(x: Self.mainButtonOrigin.x, y: Self.mainButtonOrigin.y)
-
-                    toolRail
-                        .frame(width: 120, height: Design.screenSize.height)
-                        .place(x: 1040, y: 0)
+                // 4. Popups cover the whole display, not just the design area.
+                if showingMoodPicker {
+                    MoodPicker(mood: selectedMood, scale: scale) {
+                        setMoodPicker(shown: false)
+                    } onConfirm: { mood in
+                        selectedMood = mood
+                        setMoodPicker(shown: false)
+                    }
+                    .transition(.opacity)
                 }
-                .designScaled(scale)
-            }
-            .sheet(isPresented: $showingMoodPicker) {
-                EmojiMoodPicker(onClose: { showingMoodPicker = false }) { mood in
-                    selectedMood = mood
-                    showingMoodPicker = false
-                }
-                .presentationDetents([.large])
             }
             .sheet(isPresented: $showingColorWheel) {
                 BrushColorWheel(color: $brushColor, onDone: { showingColorWheel = false })
@@ -221,7 +228,6 @@ struct SketchpadView: View {
                 } action: {}
             }
 
-            // Reopening the "Today I felt…" popup is its own story.
             ToolButton(
                 title: "Moods", size: 70,
                 shape: .percent([50, 46, 52, 48], [46, 52, 48, 54]), tilt: -3,
@@ -229,7 +235,7 @@ struct SketchpadView: View {
             ) {
                 icon(.moodsButtonFace, size: 50)
             } action: {
-                showingMoodPicker = true
+                setMoodPicker(shown: true)
             }
 
             // Saving is its own story.
@@ -248,6 +254,12 @@ struct SketchpadView: View {
                 )
                 storiesManager.add(story)
             }
+        }
+    }
+
+    private func setMoodPicker(shown: Bool) {
+        withAnimation(.easeOut(duration: 0.2)) {
+            showingMoodPicker = shown
         }
     }
 
@@ -311,4 +323,5 @@ private struct BrushColorWheel: View {
 
 #Preview(traits: .landscapeLeft) {
     SketchpadView()
+        .environment(StoriesManager())
 }

@@ -13,7 +13,6 @@
   "files": [
     { "path": ".gitignore" },
     { "kind": "folder", "path": "TellMyTale", "target-membership": [ "TellMyTale" ] },
-    { "path": "EmojiMoodPicker.swift", "target-membership": [ "TellMyTale/compile-sources" ] },
     {
       "kind": "group",
       "name": "Products",
