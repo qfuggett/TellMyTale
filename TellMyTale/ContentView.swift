@@ -20,7 +20,7 @@ struct ContentView: View {
                 onOpenMyStories: { screen = .myStories }
             )
         case .sketchpad:
-            SketchpadView()
+            SketchpadView(onGoToMain: { screen = .main })
         case .myStories:
             NavigationStack {
                 AllStoriesView()

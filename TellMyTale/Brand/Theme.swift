@@ -51,6 +51,7 @@ extension Font {
 
     static let appTitle = rounded(44, .bold)
     static let tileLabel = rounded(22, .semibold)
+    static let buttonMedium = rounded(19, .bold)
     static let toolLabel = rounded(15, .bold)
 }
 

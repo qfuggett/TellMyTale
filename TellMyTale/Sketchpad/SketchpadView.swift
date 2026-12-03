@@ -3,7 +3,8 @@
 //  TellMyTale
 //
 //  The drawing screen: a spiral-bound sheet of paper on a sky-blue desk,
-//  with the tool rail on the right. Layout follows Screen specs → 2. Sketchpad.
+//  with the tool rail on the right. Layout follows Screen specs → 2. Sketchpad,
+//  with a Main button added above the paper (the paper is shorter to fit it).
 //
 
 import PencilKit
@@ -12,14 +13,19 @@ import SwiftUI
 struct SketchpadView: View {
     /// The drawing tools in the rail. Exactly one is selected at a time.
     enum Tool {
-        case text, colors, brush, eraser, shapes
+        case text, fill, brush, eraser, shapes
     }
+
+    /// Returns to the Main Page.
+    var onGoToMain: () -> Void = {}
 
     @State private var canvasView = PKCanvasView()
     @State private var selectedTool: Tool = .brush
 
-    // Paper sheet, in design points.
-    private static let paperFrame = CGRect(x: 22, y: 22, width: 1000, height: 776)
+    // Layout, in design points. The Main button sits above the paper's
+    // top-left corner; the paper fills the rest of the height.
+    private static let mainButtonOrigin = CGPoint(x: 22, y: 16)
+    private static let paperFrame = CGRect(x: 22, y: 88, width: 1000, height: 710)
     private static let paperShape = HandDrawnShape.points([18, 30, 22, 34], [30, 18, 34, 22])
     private static let paperBorder: CGFloat = 4
 
@@ -38,9 +44,14 @@ struct SketchpadView: View {
                 //    scaled like the rest so strokes stay sharp; it zooms instead.
                 drawingCanvas(scale: scale)
 
-                // 3. Spiral, tape and the tool rail sit on top of the drawing.
+                // 3. Spiral, tape and the controls sit on top of the drawing.
                 ZStack(alignment: .topLeading) {
                     decorations
+
+                    PillButton(title: "Main", icon: .home, action: onGoToMain)
+                        .accessibilityLabel("Main page")
+                        .place(x: Self.mainButtonOrigin.x, y: Self.mainButtonOrigin.y)
+
                     toolRail
                         .frame(width: 120, height: Design.screenSize.height)
                         .place(x: 1040, y: 0)
@@ -63,7 +74,7 @@ struct SketchpadView: View {
     }
 
     private func drawingCanvas(scale: CGFloat) -> some View {
-        // The paper's inner 992 × 768 box: its corner radii shrink by the border width.
+        // The paper's inner box: its corner radii shrink by the border width.
         let inner = Self.paperFrame.insetBy(dx: Self.paperBorder, dy: Self.paperBorder)
         let innerShape = HandDrawnShape.points(
             [14, 26, 18, 30].map { $0 * scale },
@@ -81,7 +92,7 @@ struct SketchpadView: View {
         switch selectedTool {
         case .eraser:
             PKEraserTool(.bitmap, width: 30)
-        case .brush, .text, .colors, .shapes:
+        case .brush, .text, .fill, .shapes:
             PKInkingTool(.pen, color: .black, width: 8)
         }
     }
@@ -89,24 +100,32 @@ struct SketchpadView: View {
     // MARK: - Decorations
 
     private var decorations: some View {
-        ZStack(alignment: .topLeading) {
+        let paper = Self.paperFrame
+
+        return ZStack(alignment: .topLeading) {
+            // The spiral art has 14 coils for a 776-tall page; 13 fit this one.
+            // Nudged down 10 pt so the 14th is fully clipped and the rest sit
+            // roughly centered on the paper's edge.
             Image(.spiralBinding)
                 .resizable()
                 .frame(width: 70, height: 776)
-                .place(x: 4, y: 22)
+                .offset(y: 10)
+                .frame(width: 70, height: paper.height, alignment: .top)
+                .clipped()
+                .place(x: 4, y: paper.minY)
 
-            // Washi tape: orange at the top right, sky blue on the right edge.
+            // Washi tape: orange over the top edge, sky blue over the right edge.
             RoundedRectangle(cornerRadius: 3)
                 .fill(Color.orange500.opacity(0.6))
                 .frame(width: 120, height: 32)
                 .rotationEffect(.degrees(6))
-                .place(x: 832, y: 6)
+                .place(x: paper.maxX - 70 - 120, y: paper.minY - 16)
 
             RoundedRectangle(cornerRadius: 3)
                 .fill(Color.sky300.opacity(0.75))
                 .frame(width: 100, height: 30)
                 .rotationEffect(.degrees(-58))
-                .place(x: 944, y: 708)
+                .place(x: paper.maxX + 22 - 100, y: paper.maxY - 60 - 30)
         }
         .accessibilityHidden(true)
         .allowsHitTesting(false)
@@ -137,7 +156,7 @@ struct SketchpadView: View {
             }
 
             VStack(spacing: 7) {
-                // Text, Colors and Shapes are built in their own stories; until
+                // Text, Fill and Shapes are built in their own stories; until
                 // then they don't take the selection away from the brush.
                 ToolButton(
                     title: "Text",
@@ -148,11 +167,11 @@ struct SketchpadView: View {
                 } action: {}
 
                 ToolButton(
-                    title: "Colors",
+                    title: "Fill",
                     shape: .percent([52, 48, 54, 46], [46, 54, 48, 52]), tilt: 3,
-                    look: look(for: .colors)
+                    look: look(for: .fill)
                 ) {
-                    icon(.toolColors, size: 40)
+                    icon(.toolFill, size: 38)
                 } action: {}
 
                 ToolButton(
@@ -182,15 +201,6 @@ struct SketchpadView: View {
                 ) {
                     icon(.toolShapes, size: 38)
                 } action: {}
-
-                // Saving is its own story.
-                ToolButton(
-                    title: "Save",
-                    shape: .percent([48, 52, 52, 48], [54, 48, 52, 46]), tilt: 3,
-                    look: .action
-                ) {
-                    icon(.toolSave, size: 38)
-                } action: {}
             }
 
             // Reopening the "Today I felt…" popup is its own story.
@@ -200,6 +210,15 @@ struct SketchpadView: View {
                 look: .moods
             ) {
                 icon(.moodsButtonFace, size: 50)
+            } action: {}
+
+            // Saving is its own story.
+            ToolButton(
+                title: "Save",
+                shape: .percent([48, 52, 52, 48], [54, 48, 52, 46]), tilt: 3,
+                look: .action
+            ) {
+                icon(.toolSave, size: 38)
             } action: {}
         }
     }
