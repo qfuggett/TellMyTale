@@ -1,12 +1,37 @@
 import SwiftUI
 
+/// The app's full-screen pages. The designs have no navigation bar, so the
+/// app switches pages itself instead of using a NavigationStack (whose
+/// swipe-back gestures would also fight with drawing on the canvas).
+enum AppScreen: Hashable {
+    case main
+    case sketchpad
+    case myStories
+}
+
 struct ContentView: View {
-//    @Environment(StoriesManager.self) var storyManagerVM
+    @State private var screen: AppScreen = .main
+
     var body: some View {
-        NavigationStack {
-            AllStoriesView()
+        switch screen {
+        case .main:
+            MainPageView(
+                onOpenSketchpad: { screen = .sketchpad },
+                onOpenMyStories: { screen = .myStories }
+            )
+        case .sketchpad:
+            SketchpadView()
+        case .myStories:
+            NavigationStack {
+                AllStoriesView()
+            }
         }
     }
+}
+
+#Preview(traits: .landscapeLeft) {
+    ContentView()
+        .environment(StoriesManager())
 }
 
 #Preview("Sample stories") {
@@ -20,7 +45,9 @@ struct ContentView: View {
         ]
         return manager
     }()
-    
-    ContentView()
-        .environment(manager)
+
+    NavigationStack {
+        AllStoriesView()
+    }
+    .environment(manager)
 }

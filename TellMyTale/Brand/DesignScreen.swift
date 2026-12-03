@@ -1,0 +1,82 @@
+//
+//  DesignScreen.swift
+//  TellMyTale
+//
+//  Screens are laid out in design points (1180 × 820, from the brand guide)
+//  and scaled to fit the iPad they run on. The background fills the whole
+//  display; the content stays centered at the right proportions.
+//
+
+import SwiftUI
+
+struct DesignScreen<Background: View, Content: View>: View {
+    /// Draws the full-screen background. Receives the design scale.
+    @ViewBuilder var background: (CGFloat) -> Background
+    /// Draws the screen content. Receives the design scale.
+    @ViewBuilder var content: (CGFloat) -> Content
+
+    var body: some View {
+        GeometryReader { proxy in
+            let scale = min(
+                proxy.size.width / Design.screenSize.width,
+                proxy.size.height / Design.screenSize.height
+            )
+            ZStack {
+                background(scale)
+                content(scale)
+            }
+            .frame(width: proxy.size.width, height: proxy.size.height)
+        }
+        .ignoresSafeArea()
+        .statusBarHidden()
+    }
+}
+
+extension View {
+    /// Lays this view out at the 1180 × 820 design size, then scales it by `scale`.
+    /// Positions inside use design points measured from the top-left.
+    func designScaled(_ scale: CGFloat) -> some View {
+        let size = Design.screenSize
+        return frame(width: size.width, height: size.height, alignment: .topLeading)
+            .scaleEffect(scale, anchor: .topLeading)
+            .frame(width: size.width * scale, height: size.height * scale, alignment: .topLeading)
+    }
+
+    /// Places this view with its top-left corner at `(x, y)` in design points.
+    func place(x: CGFloat, y: CGFloat) -> some View {
+        frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .offset(x: x, y: y)
+    }
+}
+
+/// A flat color with a regular grid of small dots, as on the Main Page and the desk.
+struct DottedBackground: View {
+    var fill: Color
+    var dot: Color
+    /// Distance between dot centers, in design points.
+    var spacing: CGFloat
+    /// Dot diameter, in design points.
+    var diameter: CGFloat
+    var scale: CGFloat
+
+    var body: some View {
+        Canvas { context, size in
+            context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(fill))
+            let step = spacing * scale
+            let d = diameter * scale
+            guard step > 0 else { return }
+            var dots = Path()
+            var y = step / 2
+            while y < size.height {
+                var x = step / 2
+                while x < size.width {
+                    dots.addEllipse(in: CGRect(x: x - d / 2, y: y - d / 2, width: d, height: d))
+                    x += step
+                }
+                y += step
+            }
+            context.fill(dots, with: .color(dot))
+        }
+        .accessibilityHidden(true)
+    }
+}

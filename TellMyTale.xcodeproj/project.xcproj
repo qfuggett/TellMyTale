@@ -11,7 +11,7 @@
     ],
   },
   "files": [
-    { "path": ".gitignore", "target-membership": [ "TellMyTale/resources" ] },
+    { "path": ".gitignore" },
     { "kind": "folder", "path": "TellMyTale", "target-membership": [ "TellMyTale" ] },
     {
       "kind": "group",

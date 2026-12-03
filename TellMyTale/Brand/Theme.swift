@@ -1,0 +1,72 @@
+//
+//  Theme.swift
+//  TellMyTale
+//
+//  Brand colors, type and sizes from the Tell My Tale brand guide (tokens.json).
+//
+
+import SwiftUI
+
+// MARK: - Colors
+
+extension Color {
+    /// Builds a color from a 0xRRGGBB value.
+    init(hex: UInt32, opacity: Double = 1) {
+        self.init(
+            .sRGB,
+            red: Double((hex >> 16) & 0xFF) / 255,
+            green: Double((hex >> 8) & 0xFF) / 255,
+            blue: Double(hex & 0xFF) / 255,
+            opacity: opacity
+        )
+    }
+
+    // Brand
+    static let navy900 = Color(hex: 0x1F3A68)    // primary: text, outlines, icon strokes
+    static let navy950 = Color(hex: 0x0F2246)    // hard shadow under navy pills
+    static let sky300 = Color(hex: 0x7CCBF2)     // secondary: borders, Moods button
+    static let orange500 = Color(hex: 0xF5891F)  // accent: the one thing to tap next
+    static let orange700 = Color(hex: 0xC96A12)  // hard shadow under orange buttons
+    static let orange100 = Color(hex: 0xFFE3C7)  // selected fill
+
+    // Surfaces
+    static let sky050 = Color(hex: 0xEAF6FD)     // Main Page background
+    static let sky100 = Color(hex: 0xC4E5F8)     // Main Page dots
+    static let sky200 = Color(hex: 0xB5E4FA)     // app tile gradient top
+    static let sky400 = Color(hex: 0x5DB8EC)     // app tile gradient bottom
+    static let skyDesk = Color(hex: 0x9AD8F5)    // drawing-screen background
+    static let skyDeskDot = Color(hex: 0xB9E5FA) // drawing-screen dots
+    static let paper = Color(hex: 0xF6F3F3)      // Sketchpad paper
+    static let tileGrayTop = Color(hex: 0xE6E9EE)
+    static let tileGrayBottom = Color(hex: 0x9AA1AC)
+}
+
+// MARK: - Type
+
+extension Font {
+    /// SF Pro Rounded, the brand's only typeface.
+    static func rounded(_ size: CGFloat, _ weight: Font.Weight) -> Font {
+        .system(size: size, weight: weight, design: .rounded)
+    }
+
+    static let appTitle = rounded(44, .bold)
+    static let tileLabel = rounded(22, .semibold)
+    static let toolLabel = rounded(15, .bold)
+}
+
+// MARK: - Layout
+
+enum Design {
+    /// Every screen is laid out at this size (iPad Air 11-inch, landscape)
+    /// and scaled to fit other iPads.
+    static let screenSize = CGSize(width: 1180, height: 820)
+}
+
+// MARK: - Hard "sticker" shadow
+
+extension View {
+    /// The brand's unblurred offset shadow, e.g. `0 4px 0 navy-900`.
+    func hardShadow(_ color: Color, x: CGFloat = 0, y: CGFloat) -> some View {
+        shadow(color: color, radius: 0, x: x, y: y)
+    }
+}

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160">
+        <path d="M80 58 C 64 48, 44 48, 24 52 L24 128 C44 124, 64 124, 80 134 C96 124, 116 124, 136 128 L136 52 C116 48, 96 48, 80 58 Z" fill="#F5891F"></path>
+        <path d="M80 50 C 66 42, 46 42, 30 46 L30 120 C46 116, 66 116, 80 124 Z" fill="#FFFFFF" stroke="#1F3A68" stroke-width="3" stroke-linejoin="round"></path>
+        <path d="M80 50 C 94 42, 114 42, 130 46 L130 120 C114 116, 94 116, 80 124 Z" fill="#FFFFFF" stroke="#1F3A68" stroke-width="3" stroke-linejoin="round"></path>
+        <path d="M55 88 L55 106" stroke="#1F3A68" stroke-width="2.4" stroke-linecap="round"></path>
+        <ellipse cx="61" cy="100" rx="6" ry="3" transform="rotate(-30 61 100)" fill="#FFFFFF" stroke="#1F3A68" stroke-width="2.2"></ellipse>
+        <circle cx="64" cy="76" r="6" fill="#FFFFFF" stroke="#1F3A68" stroke-width="2.2"></circle>
+        <circle cx="57.8" cy="84.6" r="6" fill="#FFFFFF" stroke="#1F3A68" stroke-width="2.2"></circle>
+        <circle cx="47.7" cy="81.3" r="6" fill="#FFFFFF" stroke="#1F3A68" stroke-width="2.2"></circle>
+        <circle cx="47.7" cy="70.7" r="6" fill="#FFFFFF" stroke="#1F3A68" stroke-width="2.2"></circle>
+        <circle cx="57.8" cy="67.4" r="6" fill="#FFFFFF" stroke="#1F3A68" stroke-width="2.2"></circle>
+        <circle cx="55" cy="76" r="4.5" fill="#FFFFFF" stroke="#1F3A68" stroke-width="2.2"></circle>
+        <rect x="92" y="80" width="26" height="22" fill="#FFFFFF" stroke="#1F3A68" stroke-width="2.4" stroke-linejoin="round"></rect>
+        <polygon points="88,82 105,66 122,82" fill="#7CCBF2" stroke="#1F3A68" stroke-width="2.4" stroke-linejoin="round"></polygon>
+        <rect x="101" y="90" width="8" height="12" fill="#FFFFFF" stroke="#1F3A68" stroke-width="2.2"></rect>
+        <g transform="translate(124 130) rotate(30)">
+          <rect x="-26" y="-6.5" width="42" height="13" rx="3" fill="#3A9BDC"></rect>
+          <rect x="-16" y="-6.5" width="22" height="13" fill="#1F3A68"></rect>
+          <path d="M-12 -6.5 v13 M2 -6.5 v13" stroke="#7CCBF2" stroke-width="1.6"></path>
+          <polygon points="-26,-6.5 -38,0 -26,6.5" fill="#3A9BDC"></polygon>
+        </g>
+      </svg>
