@@ -45,10 +45,10 @@ struct MoodPicker: View {
     /// Closes the popup without changing the moods.
     let onClose: () -> Void
     /// Called with the chosen moods (1 to 3, in the order picked)
-    /// when the child taps "Let's draw!".
+    /// when the child taps "DRAW MY DAY!".
     let onConfirm: ([Emotions]) -> Void
 
-    /// The highlighted tiles. They're only saved when the child taps "Let's draw!".
+    /// The highlighted tiles. They're only saved when the child taps "DRAW MY DAY!".
     @State private var choices: [Emotions]
 
     init(
@@ -104,7 +104,7 @@ struct MoodPicker: View {
                     }
                 }
 
-                PrimaryButton(title: "Let’s draw!") {
+                PrimaryButton(title: "DRAW MY DAY!") {
                     onConfirm(choices)
                 }
             }

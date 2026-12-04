@@ -18,10 +18,45 @@ struct TextItem: Identifiable, Codable, Equatable {
     /// like the drawing).
     var center: CGPoint
     var color: Color.Resolved
+    /// Optional, so words saved before sizes were added still load (as medium).
+    var size: TextSize? = nil
 
-    static let fontSize: CGFloat = 36
+    /// The words' font size, in page points.
+    var fontSize: CGFloat { (size ?? .medium).pointSize }
+
     /// Longer words wrap onto more lines.
     static let maxWidth: CGFloat = 600
+}
+
+/// Three word sizes, so the choice stays easy for a child.
+enum TextSize: String, Codable, CaseIterable {
+    case small, medium, big
+
+    var name: String {
+        switch self {
+        case .small: "Small"
+        case .medium: "Medium"
+        case .big: "Big"
+        }
+    }
+
+    /// On the page, in page points.
+    var pointSize: CGFloat {
+        switch self {
+        case .small: 24
+        case .medium: 36
+        case .big: 58
+        }
+    }
+
+    /// The "Aa" on its button in the popup.
+    fileprivate var sampleSize: CGFloat {
+        switch self {
+        case .small: 18
+        case .medium: 26
+        case .big: 36
+        }
+    }
 }
 
 /// The child's words, drawn over the drawing at `scale` times page points.
@@ -70,7 +105,7 @@ struct PageWords: View {
     var body: some View {
         WrapWidth(width: TextItem.maxWidth * scale) {
             Text(item.text)
-                .font(.rounded(TextItem.fontSize * scale, .bold))
+                .font(.rounded(item.fontSize * scale, .bold))
                 .foregroundStyle(Color(item.color))
                 .multilineTextAlignment(.center)
         }
@@ -144,8 +179,9 @@ private struct WrapWidth: Layout {
     }
 }
 
-/// "Add your words": the child types the words for the page. It sits near
-/// the top of the screen so the keyboard doesn't cover it.
+/// "Add your words": the child types the words for the page and picks
+/// their color and size. It sits near the top of the screen so the keyboard
+/// doesn't cover it.
 struct TextEntryPopup: View {
     /// The design scale, from `DesignScreen`.
     let scale: CGFloat
@@ -153,36 +189,44 @@ struct TextEntryPopup: View {
     let canRemove: Bool
     /// Closes the popup without changing anything.
     let onClose: () -> Void
-    /// Called with the typed words. Empty words are removed.
-    let onDone: (String) -> Void
+    /// Called with the typed words, their color and size. Empty words are removed.
+    let onDone: (String, Color.Resolved, TextSize) -> Void
 
     @State private var text: String
+    @State private var color: Color.Resolved
+    @State private var size: TextSize
     @FocusState private var isTyping: Bool
 
     init(
-        text: String,
+        words: TextItem,
         canRemove: Bool,
         scale: CGFloat,
         onClose: @escaping () -> Void,
-        onDone: @escaping (String) -> Void
+        onDone: @escaping (String, Color.Resolved, TextSize) -> Void
     ) {
-        _text = State(initialValue: text)
+        _text = State(initialValue: words.text)
+        _color = State(initialValue: words.color)
+        _size = State(initialValue: words.size ?? .medium)
         self.canRemove = canRemove
         self.scale = scale
         self.onClose = onClose
         self.onDone = onDone
     }
 
+    /// The crayons, without white: white words don't show on the paper.
+    private static let crayons = BrushColorWheel.crayons.filter { $0.name != "White" }
+    private let colorColumns = Array(repeating: GridItem(.fixed(46), spacing: 10), count: 9)
+
     var body: some View {
         let field = RoundedRectangle(cornerRadius: 20)
 
         Popup(
-            width: 760,
-            padding: EdgeInsets(top: 28, leading: 36, bottom: 32, trailing: 36),
+            width: 900,
+            padding: EdgeInsets(top: 26, leading: 36, bottom: 30, trailing: 36),
             scale: scale,
-            top: 36
+            top: 30
         ) {
-            VStack(spacing: 22) {
+            VStack(spacing: 20) {
                 HStack(spacing: 16) {
                     Text("Add your words")
                         .font(.dialogTitle)
@@ -194,20 +238,23 @@ struct TextEntryPopup: View {
                 }
 
                 HStack(spacing: 14) {
+                    // Shows the words in the color and size they'll have.
                     TextField("Type here", text: $text)
-                        .font(.rounded(30, .bold))
-                        .foregroundStyle(Color.navy900)
+                        .font(.rounded(fieldFontSize, .bold))
+                        .foregroundColor(Color(color))
+                        .tint(Color.navy900)
                         .focused($isTyping)
                         .submitLabel(.done)
-                        .onSubmit { onDone(text) }
+                        .onSubmit(finish)
                         .padding(.horizontal, 20)
-                        .frame(height: 64)
+                        .frame(height: 72)
                         .background(field.fill(Color.white))
                         .overlay(field.strokeBorder(Color.navy900, lineWidth: 4))
+                        .animation(.easeOut(duration: 0.12), value: size)
 
                     if canRemove {
                         Button {
-                            onDone("")
+                            onDone("", color, size)
                         } label: {
                             Image(systemName: "trash")
                                 .font(.system(size: 24, weight: .bold))
@@ -221,12 +268,109 @@ struct TextEntryPopup: View {
                         .accessibilityLabel("Remove words")
                     }
 
-                    PrimaryButton(title: "Done", sidePadding: 32) {
-                        onDone(text)
+                    PrimaryButton(title: "Done", sidePadding: 32, action: finish)
+                }
+
+                HStack(alignment: .top, spacing: 28) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        sectionLabel("Color")
+                        LazyVGrid(columns: colorColumns, spacing: 10) {
+                            ForEach(Self.crayons) { crayon in
+                                let resolved = crayon.color.resolve(in: EnvironmentValues())
+                                WordColorDot(crayon: crayon, isSelected: resolved == color) {
+                                    color = resolved
+                                }
+                            }
+                        }
+                    }
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        sectionLabel("Size")
+                        HStack(spacing: 12) {
+                            ForEach(TextSize.allCases, id: \.self) { option in
+                                WordSizeButton(option: option, color: color, isSelected: option == size) {
+                                    size = option
+                                }
+                            }
+                        }
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .onAppear { isTyping = true }
+    }
+
+    /// The field grows with the size, but stays inside its box.
+    private var fieldFontSize: CGFloat {
+        switch size {
+        case .small: 24
+        case .medium: 32
+        case .big: 42
+        }
+    }
+
+    private func finish() {
+        onDone(text, color, size)
+    }
+
+    private func sectionLabel(_ title: String) -> some View {
+        Text(title)
+            .font(.tileLabel)
+            .foregroundStyle(Color.inkMuted)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// One round color for the words. The current color has an orange ring.
+private struct WordColorDot: View {
+    let crayon: BrushColorWheel.Crayon
+    let isSelected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Circle()
+                .fill(crayon.color)
+                .overlay(Circle().strokeBorder(Color.navy900, lineWidth: 3))
+                .frame(width: 36, height: 36)
+                .frame(width: 46, height: 46)
+                .overlay {
+                    if isSelected {
+                        Circle().strokeBorder(Color.orange500, lineWidth: 4)
+                    }
+                }
+                .contentShape(Circle())
+        }
+        .buttonStyle(PressFadeStyle())
+        .accessibilityLabel(crayon.name)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+/// "Aa" in one of the three sizes, drawn in the words' color.
+private struct WordSizeButton: View {
+    let option: TextSize
+    let color: Color.Resolved
+    let isSelected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 22)
+
+        Button(action: action) {
+            Text("Aa")
+                .font(.rounded(option.sampleSize, .heavy))
+                .foregroundStyle(Color(color))
+                .frame(width: 90, height: 102)
+                .background(shape.fill(isSelected ? Color.orange100 : Color.white))
+                .overlay(shape.strokeBorder(isSelected ? Color.orange500 : Color.navy900,
+                                            lineWidth: isSelected ? 5 : 3))
+                .contentShape(shape)
+                .animation(.easeOut(duration: 0.12), value: isSelected)
+        }
+        .buttonStyle(PressFadeStyle())
+        .accessibilityLabel("\(option.name) words")
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

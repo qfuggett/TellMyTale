@@ -28,12 +28,20 @@ struct SketchpadView: View {
     @State private var textItems: [TextItem] = []
     /// The words in "Add your words": new ones, or ones already on the page.
     @State private var wordsBeingTyped: TextItem?
+    /// The color and size picked for the last words, used for the next ones.
+    @State private var wordsColor = Color.navy900.resolve(in: EnvironmentValues())
+    @State private var wordsSize: TextSize = .medium
     @State private var showingSaved = false
     @State private var selectedTool: Tool = .brush
     @State private var brushColor: Color = .black
+    @State private var pencilColor: Color = .black
+    /// How thick each drawing tool draws. Each tool keeps its own size.
+    @State private var brushSize: StrokeSize = .medium
+    @State private var pencilSize: StrokeSize = .medium
+    @State private var eraserSize: StrokeSize = .medium
     /// The Fill tool's color, shown in its icon.
     @State private var fillColor = Color(hex: 0x3A86FF)
-    /// The color popup, open for `.brush` or `.fill`.
+    /// The color popup, open for `.brush`, `.pencil` or `.fill`.
     @State private var colorPopupTool: Tool?
     @State private var showingShapePicker = false
     /// Fill tool taps on the page, and the shapes on it.
@@ -135,7 +143,7 @@ struct SketchpadView: View {
                             pageSize: Self.pageSize,
                             scale: scale
                         ) { point in
-                            setTextEntry(TextItem(text: "", center: point, color: brushColor.resolve(in: EnvironmentValues())))
+                            startNewWords(at: point)
                         } onEdit: { words in
                             setTextEntry(words)
                         }
@@ -164,6 +172,18 @@ struct SketchpadView: View {
                             .accessibilityLabel("Main page")
                             .place(x: Self.mainButtonOrigin.x, y: Self.mainButtonOrigin.y)
 
+                        if let size = strokeSizeBinding {
+                            StrokeSizePicker(
+                                size: size,
+                                color: selectedTool == .eraser ? nil
+                                    : (selectedTool == .pencil ? pencilColor : brushColor),
+                                toolName: selectedTool == .eraser ? "Eraser"
+                                    : (selectedTool == .pencil ? "Pencil" : "Brush")
+                            )
+                            .place(x: Self.paperFrame.maxX - StrokeSizePicker.width, y: Self.mainButtonOrigin.y)
+                            .transition(.opacity)
+                        }
+
                         if showingSaved {
                             SavedBadge()
                                 .place(x: Self.paperFrame.midX - SavedBadge.width / 2, y: Self.mainButtonOrigin.y)
@@ -180,16 +200,16 @@ struct SketchpadView: View {
                 // 6. Popups cover the whole display, not just the design area.
                 if let tool = colorPopupTool {
                     BrushColorWheel(
-                        title: tool == .fill ? "Fill color" : "Brush color",
-                        color: tool == .fill ? fillColor : brushColor,
+                        title: tool == .fill ? "Fill color" : (tool == .pencil ? "Pencil color" : "Brush color"),
+                        color: tool == .fill ? fillColor : (tool == .pencil ? pencilColor : brushColor),
                         scale: scale
                     ) {
                         setColorPopup(nil)
                     } onPick: { color in
-                        if tool == .fill {
-                            fillColor = color
-                        } else {
-                            brushColor = color
+                        switch tool {
+                        case .fill: fillColor = color
+                        case .pencil: pencilColor = color
+                        default: brushColor = color
                         }
                         setColorPopup(nil)
                     }
@@ -208,13 +228,13 @@ struct SketchpadView: View {
 
                 if let words = wordsBeingTyped {
                     TextEntryPopup(
-                        text: words.text,
+                        words: words,
                         canRemove: textItems.contains { $0.id == words.id },
                         scale: scale
                     ) {
                         setTextEntry(nil)
-                    } onDone: { text in
-                        finishTyping(words, text: text)
+                    } onDone: { text, color, size in
+                        finishTyping(words, text: text, color: color, size: size)
                     }
                     .transition(.opacity)
                 }
@@ -381,18 +401,34 @@ struct SketchpadView: View {
         }
     }
 
+    /// Opens "Add your words" for new words at `point` (page points), or in
+    /// the middle of the page. There's no limit on how many the child adds.
+    private func startNewWords(at point: CGPoint? = nil) {
+        // Each new one lands a little lower than the last, so they don't stack.
+        let nudge = CGFloat(textItems.count % 6) * 60
+        let center = point ?? CGPoint(x: Self.pageSize.width / 2,
+                                      y: min(Self.pageSize.height * 0.3 + nudge, Self.pageSize.height - 60))
+        setTextEntry(TextItem(text: "", center: center, color: wordsColor, size: wordsSize))
+    }
+
     /// Adds, changes or (when empty) removes the words that were being typed.
-    private func finishTyping(_ words: TextItem, text: String) {
+    private func finishTyping(_ words: TextItem, text: String, color: Color.Resolved, size: TextSize) {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        wordsColor = color
+        wordsSize = size
         if let index = textItems.firstIndex(where: { $0.id == words.id }) {
             if text.isEmpty {
                 textItems.remove(at: index)
             } else {
                 textItems[index].text = text
+                textItems[index].color = color
+                textItems[index].size = size
             }
         } else if !text.isEmpty {
             var added = words
             added.text = text
+            added.color = color
+            added.size = size
             textItems.append(added)
         }
         setTextEntry(nil)
@@ -508,11 +544,21 @@ struct SketchpadView: View {
     private var pencilKitTool: any PKTool {
         switch selectedTool {
         case .eraser:
-            PKEraserTool(.bitmap, width: 30)
+            PKEraserTool(.bitmap, width: eraserSize.width(for: .eraser))
         case .pencil:
-            PKInkingTool(.pencil, color: .black, width: 4)
+            PKInkingTool(.pencil, color: UIColor(pencilColor), width: pencilSize.width(for: .pencil))
         case .brush, .text, .fill, .shapes:
-            PKInkingTool(.pen, color: UIColor(brushColor), width: 8)
+            PKInkingTool(.pen, color: UIColor(brushColor), width: brushSize.width(for: .brush))
+        }
+    }
+
+    /// The size of the tool in hand, when it's one that draws or erases.
+    private var strokeSizeBinding: Binding<StrokeSize>? {
+        switch selectedTool {
+        case .brush: $brushSize
+        case .pencil: $pencilSize
+        case .eraser: $eraserSize
+        case .text, .fill, .shapes: nil
         }
     }
 
@@ -582,7 +628,9 @@ struct SketchpadView: View {
                 ) {
                     TextToolIcon(size: 38)
                 } action: {
+                    // Every tap adds new words; tap words on the page to change them.
                     selectedTool = .text
+                    startNewWords()
                 }
 
                 ToolButton(
@@ -612,12 +660,10 @@ struct SketchpadView: View {
                     shape: .percent([50, 46, 54, 50], [48, 54, 46, 52]), tilt: 2,
                     look: look(for: .pencil)
                 ) {
-                    Image(systemName: "pencil")
-                        .resizable()
-                        .frame(width: 34, height: 34)
-                        .foregroundStyle(Color.navy900)
+                    PencilToolIcon(color: pencilColor, size: 38)
                 } action: {
                     selectedTool = .pencil
+                    setColorPopup(.pencil)
                 }
 
                 ToolButton(
