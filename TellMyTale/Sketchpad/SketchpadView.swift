@@ -31,7 +31,18 @@ struct SketchpadView: View {
     @State private var showingSaved = false
     @State private var selectedTool: Tool = .brush
     @State private var brushColor: Color = .black
-    @State private var showingColorWheel = false
+    /// The Fill tool's color, shown in its icon.
+    @State private var fillColor = Color(hex: 0x3A86FF)
+    /// The color popup, open for `.brush` or `.fill`.
+    @State private var colorPopupTool: Tool?
+    @State private var showingShapePicker = false
+    /// Fill tool taps on the page, and the shapes on it.
+    @State private var fills: [PageFill] = []
+    @State private var shapes: [PageShape] = []
+    /// The shape showing its dragger.
+    @State private var selectedShapeID: UUID?
+    /// The coloring page's closed areas, for the Fill tool. Found when it opens.
+    @State private var regions: PageRegions?
     /// "Today I felt…" opens with the Sketchpad when Mood check-in is on.
     @State private var showingMoodPicker = false
     @State private var selectedMood: Emotions = .happy
@@ -77,17 +88,44 @@ struct SketchpadView: View {
                         .allowsHitTesting(false)
                     }
 
+                    // 2b. Fill tool color, under the drawing so crayon stays on top.
+                    onPage(scale: scale) {
+                        PageFillLayer(
+                            fills: fills,
+                            regions: regions,
+                            isColoringPage: coloringPage != nil,
+                            pageSize: Self.pageSize,
+                            scale: scale
+                        )
+                    }
+                    .allowsHitTesting(false)
+
                     // 3. The drawing canvas sits on the paper's inner box. It isn't
                     //    scaled like the rest so strokes stay sharp; it zooms instead.
                     drawingCanvas(scale: scale)
 
                     // 4. The coloring page's lines again, so paint never hides
-                    //    them, then the child's words.
+                    //    them, then shapes and the child's words.
                     if let coloringPage {
                         onPage(scale: scale) {
                             ColoringPageInk(page: coloringPage, scale: scale)
                         }
                         .allowsHitTesting(false)
+                    }
+
+                    onPage(scale: scale) {
+                        PageShapesLayer(
+                            shapes: shapes,
+                            selectedID: $selectedShapeID,
+                            isEditing: selectedTool == .shapes,
+                            pageSize: Self.pageSize,
+                            scale: scale,
+                            onMove: { id, center in changeShape(id) { $0.center = center } },
+                            onResize: { id, size in changeShape(id) { $0.size = size } },
+                            onRemove: { id in
+                                changePage { shapes.removeAll { $0.id == id } }
+                            }
+                        )
                     }
 
                     onPage(scale: scale) {
@@ -100,6 +138,21 @@ struct SketchpadView: View {
                             setTextEntry(TextItem(text: "", center: point, color: brushColor.resolve(in: EnvironmentValues())))
                         } onEdit: { words in
                             setTextEntry(words)
+                        }
+                    }
+
+                    // With the Fill tool, a tap fills the shape or area under it.
+                    if selectedTool == .fill {
+                        onPage(scale: scale) {
+                            Color.clear
+                                .contentShape(Rectangle())
+                                .onTapGesture { location in
+                                    fill(at: CGPoint(x: location.x / scale, y: location.y / scale))
+                                }
+                                .accessibilityElement()
+                                .accessibilityLabel("Drawing paper")
+                                .accessibilityHint("Double-tap to fill with color.")
+                                .accessibilityAddTraits(.isButton)
                         }
                     }
 
@@ -125,6 +178,34 @@ struct SketchpadView: View {
                 }
 
                 // 6. Popups cover the whole display, not just the design area.
+                if let tool = colorPopupTool {
+                    BrushColorWheel(
+                        title: tool == .fill ? "Fill color" : "Brush color",
+                        color: tool == .fill ? fillColor : brushColor,
+                        scale: scale
+                    ) {
+                        setColorPopup(nil)
+                    } onPick: { color in
+                        if tool == .fill {
+                            fillColor = color
+                        } else {
+                            brushColor = color
+                        }
+                        setColorPopup(nil)
+                    }
+                    .transition(.opacity)
+                }
+
+                if showingShapePicker {
+                    ShapePicker(scale: scale) {
+                        setShapePicker(shown: false)
+                    } onPick: { kind in
+                        addShape(kind)
+                        setShapePicker(shown: false)
+                    }
+                    .transition(.opacity)
+                }
+
                 if let words = wordsBeingTyped {
                     TextEntryPopup(
                         text: words.text,
@@ -165,12 +246,17 @@ struct SketchpadView: View {
                     .transition(.opacity)
                 }
             }
-            .sheet(isPresented: $showingColorWheel) {
-                BrushColorWheel(color: $brushColor, onDone: { showingColorWheel = false })
-                    .presentationDetents([.medium])
-            }
         }
         .onAppear(perform: startDrawing)
+        .task {
+            if let coloringPage, regions == nil {
+                regions = await PageRegions.find(on: coloringPage, pageSize: Self.pageSize)
+            }
+        }
+        .onChange(of: selectedTool) { _, tool in
+            // Another tool: the shape's dragger goes away.
+            if tool != .shapes { selectedShapeID = nil }
+        }
         .task(id: scenePhase) {
             await countDrawingTime()
         }
@@ -236,7 +322,7 @@ struct SketchpadView: View {
 
     /// Nothing drawn or typed yet.
     private var isPageEmpty: Bool {
-        canvasView.drawing.strokes.isEmpty && textItems.isEmpty
+        canvasView.drawing.strokes.isEmpty && textItems.isEmpty && fills.isEmpty && shapes.isEmpty
     }
 
     /// Saves the drawing as a story, or updates the story it was saved as.
@@ -253,6 +339,8 @@ struct SketchpadView: View {
             story.mood = selectedMood
             story.drawing = drawing
             story.textItems = textItems
+            story.fills = fills
+            story.shapes = shapes
             storiesManager.update(story)
         } else {
             var story = Story(
@@ -264,6 +352,8 @@ struct SketchpadView: View {
             )
             story.drawing = drawing
             story.textItems = textItems
+            story.fills = fills
+            story.shapes = shapes
             story.date = .now
             storiesManager.add(story)
             savedStoryID = story.id
@@ -305,6 +395,72 @@ struct SketchpadView: View {
             textItems.append(added)
         }
         setTextEntry(nil)
+    }
+
+    // MARK: - Fills and shapes
+
+    /// Fills the shape under `point` (page points), or else the coloring
+    /// page's area there. On the blank Sketchpad the paper is one area.
+    private func fill(at point: CGPoint) {
+        let color = fillColor.resolve(in: EnvironmentValues())
+        if let index = shapes.lastIndex(where: { $0.contains(point) }) {
+            changePage { shapes[index].fillColor = color }
+        } else if coloringPage == nil {
+            changePage { fills = [PageFill(point: point, color: color)] }
+        } else if let regions, let area = regions.area(at: point) {
+            changePage {
+                // Only the last fill in an area shows, so drop earlier ones.
+                fills.removeAll { regions.area(at: $0.point) == area }
+                fills.append(PageFill(point: point, color: color))
+            }
+        }
+    }
+
+    /// Adds a shape in the middle of the page with its dragger showing. Each
+    /// new one lands a little lower and to the right, so they don't stack.
+    private func addShape(_ kind: PageShape.Kind) {
+        let nudge = CGFloat(shapes.count % 5) * 24
+        let shape = PageShape(
+            kind: kind,
+            center: CGPoint(x: Self.pageSize.width / 2 + nudge, y: Self.pageSize.height / 2 + nudge),
+            size: kind.startSize
+        )
+        changePage { shapes.append(shape) }
+        selectedTool = .shapes
+        selectedShapeID = shape.id
+    }
+
+    private func changeShape(_ id: UUID, _ change: (inout PageShape) -> Void) {
+        guard let index = shapes.firstIndex(where: { $0.id == id }) else { return }
+        changePage { change(&shapes[index]) }
+    }
+
+    /// Fills and shapes, for undo.
+    private struct PageAdditions {
+        var fills: [PageFill]
+        var shapes: [PageShape]
+    }
+
+    /// Makes a change to the fills or shapes that the Undo button can take back.
+    /// It shares PencilKit's undo history, so Undo goes back through strokes,
+    /// fills and shapes in the order they were made.
+    private func changePage(_ change: () -> Void) {
+        let before = PageAdditions(fills: fills, shapes: shapes)
+        change()
+        registerUndo(restoring: before)
+    }
+
+    private func registerUndo(restoring state: PageAdditions) {
+        canvasView.undoManager?.registerUndo(withTarget: canvasView) { _ in
+            let current = PageAdditions(fills: fills, shapes: shapes)
+            fills = state.fills
+            shapes = state.shapes
+            if let selectedShapeID, !shapes.contains(where: { $0.id == selectedShapeID }) {
+                self.selectedShapeID = nil
+            }
+            // Registered while undoing, so it becomes the redo.
+            registerUndo(restoring: current)
+        }
     }
 
     // MARK: - Paper
@@ -418,8 +574,6 @@ struct SketchpadView: View {
             }
 
             VStack(spacing: 7) {
-                // Fill and Shapes are built in their own stories; until then
-                // they don't take the selection away from the brush.
                 ToolButton(
                     title: "Text",
                     shape: .percent([48, 52, 46, 54], [54, 46, 52, 48]), tilt: -3,
@@ -435,18 +589,21 @@ struct SketchpadView: View {
                     shape: .percent([52, 48, 54, 46], [46, 54, 48, 52]), tilt: 3,
                     look: look(for: .fill)
                 ) {
-                    icon(.toolFill, size: 38)
-                } action: {}
+                    FillToolIcon(color: fillColor, size: 38)
+                } action: {
+                    selectedTool = .fill
+                    setColorPopup(.fill)
+                }
 
                 ToolButton(
                     title: "Brush",
                     shape: .percent([46, 54, 50, 50], [52, 48, 54, 46]), tilt: -2,
                     look: look(for: .brush)
                 ) {
-                    icon(.toolBrush, size: 38)
+                    BrushToolIcon(color: brushColor, size: 38)
                 } action: {
                     selectedTool = .brush
-                    showingColorWheel = true
+                    setColorPopup(.brush)
                 }
 
                 ToolButton(
@@ -478,7 +635,10 @@ struct SketchpadView: View {
                     look: look(for: .shapes)
                 ) {
                     icon(.toolShapes, size: 38)
-                } action: {}
+                } action: {
+                    selectedTool = .shapes
+                    setShapePicker(shown: true)
+                }
             }
 
             ToolButton(
@@ -510,6 +670,18 @@ struct SketchpadView: View {
         }
     }
 
+    private func setColorPopup(_ tool: Tool?) {
+        withAnimation(.easeOut(duration: 0.2)) {
+            colorPopupTool = tool
+        }
+    }
+
+    private func setShapePicker(shown: Bool) {
+        withAnimation(.easeOut(duration: 0.2)) {
+            showingShapePicker = shown
+        }
+    }
+
     private func look(for tool: Tool) -> ToolButtonLook {
         selectedTool == tool ? .selected : .plain
     }
@@ -520,8 +692,8 @@ struct SketchpadView: View {
             .frame(width: size, height: size)
     }
     
-    /// The whole page as a PNG for My Stories: paper, coloring page, drawing
-    /// and words.
+    /// The whole page as a PNG for My Stories: paper, coloring page, fills,
+    /// drawing, shapes and words.
     private func captureDrawingImageData(scale: CGFloat = 2.0) -> Data? {
         let size = Self.pageSize
         var drawing = UIImage()
@@ -535,12 +707,20 @@ struct SketchpadView: View {
             if let coloringPage {
                 ColoringPageArt(page: coloringPage, scale: 1)
             }
+            if coloringPage == nil, let paint = fills.last {
+                Color(paint.color)
+            } else if let regions, let paint = regions.picture(of: fills) {
+                Image(uiImage: paint)
+                    .resizable()
+                    .frame(width: size.width, height: size.height)
+            }
             Image(uiImage: drawing)
                 .resizable()
                 .frame(width: size.width, height: size.height)
             if let coloringPage {
                 ColoringPageInk(page: coloringPage, scale: 1)
             }
+            PageShapesLayer(shapes: shapes, selectedID: .constant(nil), isEditing: false, pageSize: size, scale: 1)
             PageWordsLayer(items: .constant(textItems), isEditing: false, pageSize: size, scale: 1)
         }
         // Top-left, like the page on screen: the coloring page is taller
@@ -598,74 +778,98 @@ private struct TextToolIcon: View {
     }
 }
 
-private struct BrushColorWheel: View {
-    @Binding var color: Color
-    var onDone: () -> Void
+/// The color popup for the Brush and Fill tools: a grid of round crayons.
+/// Tapping one picks it and closes the popup.
+struct BrushColorWheel: View {
+    /// "Brush color" or "Fill color".
+    let title: String
+    let color: Color
+    /// The design scale, from `DesignScreen`.
+    let scale: CGFloat
+    let onClose: () -> Void
+    let onPick: (Color) -> Void
+
+    struct Crayon: Identifiable {
+        let name: String
+        let color: Color
+        var id: String { name }
+    }
+
+    static let crayons: [Crayon] = [
+        Crayon(name: "Red", color: Color(hex: 0xE63946)),
+        Crayon(name: "Orange", color: Color(hex: 0xF5891F)),
+        Crayon(name: "Yellow", color: Color(hex: 0xFFD23F)),
+        Crayon(name: "Light green", color: Color(hex: 0x8BD450)),
+        Crayon(name: "Green", color: Color(hex: 0x2A9D4B)),
+        Crayon(name: "Teal", color: Color(hex: 0x2EC4B6)),
+        Crayon(name: "Sky blue", color: Color(hex: 0x7CCBF2)),
+        Crayon(name: "Blue", color: Color(hex: 0x3A86FF)),
+        Crayon(name: "Navy", color: Color(hex: 0x1F3A68)),
+        Crayon(name: "Purple", color: Color(hex: 0x8E5CD9)),
+        Crayon(name: "Pink", color: Color(hex: 0xFF8FA3)),
+        Crayon(name: "Magenta", color: Color(hex: 0xD63384)),
+        Crayon(name: "Brown", color: Color(hex: 0x8A5A3B)),
+        Crayon(name: "Tan", color: Color(hex: 0xD9A066)),
+        Crayon(name: "Peach", color: Color(hex: 0xF7C9A4)),
+        Crayon(name: "Gray", color: Color(hex: 0x9AA1AC)),
+        Crayon(name: "Black", color: .black),
+        Crayon(name: "White", color: .white),
+    ]
+
+    private let columns = Array(repeating: GridItem(.fixed(72), spacing: 20), count: 6)
 
     var body: some View {
-        VStack(spacing: 16) {
-            Text("Brush Color")
-                .font(.appTitle)
-                .foregroundStyle(Color.navy900)
+        Popup(
+            width: 640,
+            padding: EdgeInsets(top: 36, leading: 44, bottom: 40, trailing: 44),
+            scale: scale
+        ) {
+            VStack(spacing: 26) {
+                HStack(spacing: 16) {
+                    Text(title)
+                        .font(.dialogTitle)
+                        .foregroundStyle(Color.navy900)
+                        .frame(maxWidth: .infinity)
+                        .accessibilityAddTraits(.isHeader)
 
-            // Embedded system color picker (supports Grid/Spectrum/Sliders tabs)
-            EmbeddedColorPicker(color: $color)
-                .frame(height: 360)
-                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .stroke(Color.navy900, lineWidth: 2)
-                )
+                    PopupCloseButton(bordered: true, action: onClose)
+                }
 
-            Button("Done", action: onDone)
-                .font(.buttonMedium)
-                .foregroundStyle(.white)
-                .frame(width: 140, height: 44)
-                .background(Capsule().fill(Color.orange500))
-                .overlay(Capsule().stroke(Color.navy900, lineWidth: 3))
-                .hardShadow(.orange700, y: 3)
+                LazyVGrid(columns: columns, spacing: 20) {
+                    ForEach(Self.crayons) { crayon in
+                        CrayonButton(crayon: crayon, isSelected: crayon.color == color) {
+                            onPick(crayon.color)
+                        }
+                    }
+                }
+            }
         }
-        .padding(20)
-        .frame(maxWidth: 620)
     }
 }
 
-private struct EmbeddedColorPicker: UIViewControllerRepresentable {
-    @Binding var color: Color
+/// One round color in the popup. The current color has an orange ring.
+private struct CrayonButton: View {
+    let crayon: BrushColorWheel.Crayon
+    let isSelected: Bool
+    let action: () -> Void
 
-    func makeUIViewController(context: Context) -> UIColorPickerViewController {
-        let vc = UIColorPickerViewController()
-        vc.supportsAlpha = true
-        vc.selectedColor = UIColor(color)
-        vc.delegate = context.coordinator
-        return vc
-    }
-
-    func updateUIViewController(_ uiViewController: UIColorPickerViewController, context: Context) {
-        let uiColor = UIColor(color)
-        if uiViewController.selectedColor != uiColor {
-            uiViewController.selectedColor = uiColor
+    var body: some View {
+        Button(action: action) {
+            Circle()
+                .fill(crayon.color)
+                .overlay(Circle().strokeBorder(Color.navy900, lineWidth: 3))
+                .frame(width: 60, height: 60)
+                .frame(width: 72, height: 72)
+                .overlay {
+                    if isSelected {
+                        Circle().strokeBorder(Color.orange500, lineWidth: 5)
+                    }
+                }
+                .contentShape(Circle())
         }
-    }
-
-    func makeCoordinator() -> Coordinator {
-        Coordinator(parent: self)
-    }
-
-    class Coordinator: NSObject, UIColorPickerViewControllerDelegate {
-        var parent: EmbeddedColorPicker
-
-        init(parent: EmbeddedColorPicker) {
-            self.parent = parent
-        }
-
-        func colorPickerViewControllerDidSelectColor(_ viewController: UIColorPickerViewController) {
-            parent.color = Color(viewController.selectedColor)
-        }
-
-        func colorPickerViewControllerDidFinish(_ viewController: UIColorPickerViewController) {
-            parent.color = Color(viewController.selectedColor)
-        }
+        .buttonStyle(PressFadeStyle())
+        .accessibilityLabel(crayon.name)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 

@@ -31,6 +31,10 @@ struct Story: Identifiable, Codable {
     var textItems: [TextItem]? = nil
     /// When the story was first saved.
     var date: Date? = nil
+    /// Fill tool taps on the page (coloring page areas, or the blank paper).
+    var fills: [PageFill]? = nil
+    /// Shapes added with the Shapes tool.
+    var shapes: [PageShape]? = nil
 }
 
 struct User {
