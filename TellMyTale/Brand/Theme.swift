@@ -40,11 +40,18 @@ extension Color {
     static let tileGrayTop = Color(hex: 0xE6E9EE)
     static let tileGrayBottom = Color(hex: 0x9AA1AC)
 
+    // My Stories (the storybook)
+    static let navySpine = Color(hex: 0x16294B)  // spine strip between the pages
+    static let pageCream = Color(hex: 0xFFFDF7)  // storybook pages
+    static let pageEdge = Color(hex: 0xE8E1D2)   // page edges under the cover
+    static let cardMat = Color(hex: 0xFAF7F0)    // behind a drawing in a story card
+
     /// Behind popups: the full-screen scrim at 50%, the card's shadow at 35%.
     static let scrim = Color(hex: 0x12203A)
 
     // Text
     static let inkMuted = Color(hex: 0x4A5873)   // secondary text: subtitles, captions
+    static let inkSubtle = Color(hex: 0x6B7890)  // storybook page numbers only (4.4:1)
     static let gearGray = Color(hex: 0x4F5562)   // For Parents gear
 }
 
@@ -62,6 +69,9 @@ extension Font {
     static let buttonLarge = rounded(24, .bold)
     static let buttonMedium = rounded(19, .bold)
     static let toolLabel = rounded(15, .bold)
+    static let screenTitle = rounded(38, .heavy)  // "My Stories" top bar
+    static let pageTitle = rounded(26, .heavy)    // storybook page headings
+    static let meta = rounded(15, .semibold)      // counts and date ranges
 
     /// Mood tile names: semibold, bold when the tile is selected.
     static func moodLabel(selected: Bool) -> Font {

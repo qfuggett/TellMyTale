@@ -1,0 +1,124 @@
+//
+//  StoryDetailView.swift
+//  TellMyTale
+//
+//  Story detail (brand guide §6): the drawing the parent tapped, large, on the
+//  right page, with the one saved before it on the left, so a parent can see
+//  how their child felt that day. The arrows step one story earlier or later.
+//
+
+import SwiftUI
+
+struct StoryDetailView: View {
+    /// Every story, oldest first.
+    var stories: [Story]
+    /// The story on the right page.
+    @Binding var index: Int
+    var onBack: () -> Void
+
+    var body: some View {
+        DesignScreen { scale in
+            DottedBackground(fill: .skyDesk, dot: .skyDeskDot, spacing: 30, diameter: 2, scale: scale)
+        } content: { scale in
+            VStack(spacing: 14) {
+                header
+                StoryBook {
+                    if index > 0 {
+                        DayPage(story: stories[index - 1], side: .left) { index -= 1 }
+                    } else {
+                        Text("No earlier drawings")
+                            .font(.meta)
+                            .foregroundStyle(Color.inkMuted)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
+                } right: {
+                    DayPage(story: stories[index], side: .right) { index += 1 }
+                        .disabled(index + 1 >= stories.count)
+                }
+            }
+            .padding(EdgeInsets(top: 18, leading: 30, bottom: 20, trailing: 30))
+            .designScaled(scale)
+        }
+    }
+
+    private var header: some View {
+        ZStack(alignment: .leading) {
+            PillButton(title: "Back to My Stories", icon: .chevronLeft, action: onBack)
+            Text("My Stories")
+                .font(.screenTitle)
+                .foregroundStyle(Color.navy900)
+                .accessibilityAddTraits(.isHeader)
+                .frame(width: 622, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+        .frame(height: 64)
+    }
+}
+
+/// One day's page: its date, the drawing, the mood and an arrow to step on.
+private struct DayPage: View {
+    enum Side { case left, right }
+
+    var story: Story
+    var side: Side
+    var onStep: () -> Void
+
+    var body: some View {
+        let isLeft = side == .left
+
+        VStack(spacing: 20) {
+            Text(story.longDay)
+                .font(.pageTitle)
+                .foregroundStyle(Color.navy900)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityAddTraits(.isHeader)
+
+            StoryPicture(story: story, height: 330, cornerRadius: 4)
+                .padding(EdgeInsets(top: 12, leading: 12, bottom: 10, trailing: 12))
+                .frame(width: 456)
+                .background(
+                    RoundedRectangle(cornerRadius: 6)
+                        .fill(Color.white)
+                        .shadow(color: Color.navy900.opacity(0.18), radius: 4, y: 3)
+                )
+                .overlay(alignment: .top) {
+                    Tape(color: isLeft ? Tape.sky : Tape.orange,
+                         size: CGSize(width: 90, height: 24), cornerRadius: 3,
+                         angle: isLeft ? -4 : 5)
+                        .offset(y: -13)
+                }
+                .rotationEffect(.degrees(isLeft ? -1.5 : 1.5))
+                .accessibilityElement()
+                .accessibilityLabel(story.drawingDescription)
+                .accessibilityAddTraits(.isImage)
+
+            HStack(spacing: 12) {
+                Image(story.mood.face)
+                    .resizable()
+                    .frame(width: 44, height: 44)
+                Text("Felt \(story.mood.displayName)")
+                    .font(.rounded(22, .bold))
+                    .foregroundStyle(Color.navy900)
+            }
+            // Already part of the drawing's VoiceOver name.
+            .accessibilityHidden(true)
+
+            RoundArrowButton(direction: isLeft ? .back : .forward,
+                             label: isLeft ? "Earlier day" : "Later day",
+                             action: onStep)
+        }
+        .padding(EdgeInsets(top: 22, leading: 30, bottom: 14, trailing: 30))
+    }
+}
+
+#Preview(traits: .landscapeLeft) {
+    @Previewable @State var index = 1
+    let stories = [
+        Story(story_id: "preview-1", type: .school, title: "My School Day", mood: .sad,
+              date: .now.addingTimeInterval(-86_400)),
+        Story(story_id: "preview-2", type: .sketch, title: "My Sketch", mood: .happy, date: .now)
+    ]
+    StoryDetailView(stories: stories, index: $index, onBack: {})
+}

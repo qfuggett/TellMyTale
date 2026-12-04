@@ -31,9 +31,7 @@ struct ContentView: View {
             case .coloringBook:
                 SchoolBackgroundView(onGoToMain: { screen = .main })
             case .myStories:
-                NavigationStack {
-                    AllStoriesView()
-                }
+                AllStoriesView(onGoToMain: { screen = .main })
             case .forParents:
                 ForParentsView(onDone: { screen = .main })
             }
@@ -73,7 +71,7 @@ struct ContentView: View {
         .environment(DrawingTimeKeeper())
 }
 
-#Preview("Sample stories") {
+#Preview("Sample stories", traits: .landscapeLeft) {
     let manager: StoriesManager = {
         let manager = StoriesManager()
         manager.stories = [
@@ -85,8 +83,6 @@ struct ContentView: View {
         return manager
     }()
 
-    NavigationStack {
-        AllStoriesView()
-    }
-    .environment(manager)
+    AllStoriesView(onGoToMain: {})
+        .environment(manager)
 }
