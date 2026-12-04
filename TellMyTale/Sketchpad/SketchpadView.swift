@@ -45,7 +45,7 @@ struct SketchpadView: View {
     @State private var regions: PageRegions?
     /// "Today I felt…" opens with the Sketchpad when Mood check-in is on.
     @State private var showingMoodPicker = false
-    @State private var selectedMood: Emotions = .happy
+    @State private var selectedMoods: [Emotions] = [.happy]
 
     // Daily time limit and Bedtime lock.
     @State private var lock: DrawingTimeKeeper.Lock?
@@ -220,10 +220,10 @@ struct SketchpadView: View {
                 }
 
                 if showingMoodPicker {
-                    MoodPicker(mood: selectedMood, scale: scale) {
+                    MoodPicker(moods: selectedMoods, scale: scale) {
                         setMoodPicker(shown: false)
-                    } onConfirm: { mood in
-                        selectedMood = mood
+                    } onConfirm: { moods in
+                        selectedMoods = moods
                         setMoodPicker(shown: false)
                     }
                     .transition(.opacity)
@@ -336,7 +336,7 @@ struct SketchpadView: View {
         if let savedStoryID,
            var story = storiesManager.stories.first(where: { $0.id == savedStoryID }) {
             story.artImage = png
-            story.mood = selectedMood
+            story.moods = selectedMoods
             story.drawing = drawing
             story.textItems = textItems
             story.fills = fills
@@ -348,8 +348,9 @@ struct SketchpadView: View {
                 type: coloringPage?.storyType ?? .sketch,
                 artImage: png,
                 title: coloringPage?.storyTitle ?? "My Sketch",
-                mood: selectedMood
+                mood: selectedMoods.first ?? .happy
             )
+            story.moods = selectedMoods
             story.drawing = drawing
             story.textItems = textItems
             story.fills = fills

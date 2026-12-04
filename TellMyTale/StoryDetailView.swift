@@ -55,7 +55,7 @@ struct StoryDetailView: View {
     }
 }
 
-/// One day's page: its date, the drawing, the mood and an arrow to step on.
+/// One day's page: its date, the drawing, the moods and an arrow to step on.
 private struct DayPage: View {
     enum Side { case left, right }
 
@@ -95,12 +95,18 @@ private struct DayPage: View {
                 .accessibilityAddTraits(.isImage)
 
             HStack(spacing: 12) {
-                Image(story.mood.face)
-                    .resizable()
-                    .frame(width: 44, height: 44)
-                Text("Felt \(story.mood.displayName)")
+                HStack(spacing: 4) {
+                    ForEach(story.moods, id: \.self) { mood in
+                        Image(mood.face)
+                            .resizable()
+                            .frame(width: 44, height: 44)
+                    }
+                }
+                Text("Felt \(story.moodNames)")
                     .font(.rounded(22, .bold))
                     .foregroundStyle(Color.navy900)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
             }
             // Already part of the drawing's VoiceOver name.
             .accessibilityHidden(true)
@@ -118,7 +124,8 @@ private struct DayPage: View {
     let stories = [
         Story(story_id: "preview-1", type: .school, title: "My School Day", mood: .sad,
               date: .now.addingTimeInterval(-86_400)),
-        Story(story_id: "preview-2", type: .sketch, title: "My Sketch", mood: .happy, date: .now)
+        Story(story_id: "preview-2", type: .sketch, title: "My Sketch", mood: .happy,
+              extraMoods: [.silly, .tired], date: .now)
     ]
     StoryDetailView(stories: stories, index: $index, onBack: {})
 }

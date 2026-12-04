@@ -42,21 +42,23 @@ extension Emotions {
 struct MoodPicker: View {
     /// The design scale, from `DesignScreen`.
     let scale: CGFloat
-    /// Closes the popup without changing the mood.
+    /// Closes the popup without changing the moods.
     let onClose: () -> Void
-    /// Called with the chosen mood when the child taps "Let's draw!".
-    let onConfirm: (Emotions) -> Void
+    /// Called with the chosen moods (1 to 3, in the order picked)
+    /// when the child taps "Let's draw!".
+    let onConfirm: ([Emotions]) -> Void
 
-    /// The highlighted tile. It's only saved when the child taps "Let's draw!".
-    @State private var choice: Emotions
+    /// The highlighted tiles. They're only saved when the child taps "Let's draw!".
+    @State private var choices: [Emotions]
 
     init(
-        mood: Emotions,
+        moods: [Emotions],
         scale: CGFloat,
         onClose: @escaping () -> Void,
-        onConfirm: @escaping (Emotions) -> Void
+        onConfirm: @escaping ([Emotions]) -> Void
     ) {
-        _choice = State(initialValue: mood)
+        let start = Array(moods.prefix(Story.maxMoods))
+        _choices = State(initialValue: start.isEmpty ? [.happy] : start)
         self.scale = scale
         self.onClose = onClose
         self.onConfirm = onConfirm
@@ -82,20 +84,40 @@ struct MoodPicker: View {
                     PopupCloseButton(action: onClose)
                 }
 
+                Text("Pick up to \(Story.maxMoods) feelings")
+                    .font(.tileLabel)
+                    .foregroundStyle(Color.inkMuted)
+                    .padding(.top, -14)
+
                 // `Emotions` lists the moods in the design's order:
                 // Happy, Mad, Sad, Excited / Calm, Silly, Scared, Tired.
                 LazyVGrid(columns: columns, spacing: 16) {
                     ForEach(Emotions.allCases, id: \.self) { mood in
-                        MoodTile(mood: mood, isSelected: mood == choice) {
-                            choice = mood
+                        let isSelected = choices.contains(mood)
+                        MoodTile(
+                            mood: mood,
+                            isSelected: isSelected,
+                            isDimmed: !isSelected && choices.count >= Story.maxMoods
+                        ) {
+                            toggle(mood)
                         }
                     }
                 }
 
                 PrimaryButton(title: "Let’s draw!") {
-                    onConfirm(choice)
+                    onConfirm(choices)
                 }
             }
+        }
+    }
+
+    /// Picks or un-picks a mood. At most 3 can be picked, and the last one
+    /// can't be un-picked, so every drawing keeps at least one mood.
+    private func toggle(_ mood: Emotions) {
+        if let index = choices.firstIndex(of: mood) {
+            if choices.count > 1 { choices.remove(at: index) }
+        } else if choices.count < Story.maxMoods {
+            choices.append(mood)
         }
     }
 }
@@ -104,6 +126,8 @@ struct MoodPicker: View {
 private struct MoodTile: View {
     let mood: Emotions
     let isSelected: Bool
+    /// Three moods are already picked, so this one can't be added.
+    var isDimmed = false
     let action: () -> Void
 
     var body: some View {
@@ -127,7 +151,9 @@ private struct MoodTile: View {
             .background(shape.fill(isSelected ? Color.orange100 : Color.sky050))
             .overlay(shape.strokeBorder(isSelected ? Color.orange500 : Color.sky050, lineWidth: 4))
             .contentShape(shape)
+            .opacity(isDimmed ? 0.45 : 1)
             .animation(.easeOut(duration: 0.12), value: isSelected)
+            .animation(.easeOut(duration: 0.12), value: isDimmed)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(mood.displayName)
@@ -139,6 +165,6 @@ private struct MoodTile: View {
     DesignScreen { scale in
         DottedBackground(fill: .skyDesk, dot: .skyDeskDot, spacing: 30, diameter: 2, scale: scale)
     } content: { scale in
-        MoodPicker(mood: .happy, scale: scale, onClose: {}, onConfirm: { _ in })
+        MoodPicker(moods: [.happy, .silly], scale: scale, onClose: {}, onConfirm: { _ in })
     }
 }

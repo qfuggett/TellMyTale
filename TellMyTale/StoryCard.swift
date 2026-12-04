@@ -5,7 +5,7 @@
 //  Created by Bryce White on 12/1/26.
 //
 //  One saved drawing in the Storybook, like a photo taped into a scrapbook
-//  (brand guide StoryCard): the drawing, its date and the mood picked that day.
+//  (brand guide StoryCard): the drawing, its date and the moods picked that day.
 //
 import SwiftUI
 import UIKit
@@ -28,9 +28,13 @@ struct StoryCard: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
                 Spacer(minLength: 0)
-                Image(story.mood.face)
-                    .resizable()
-                    .frame(width: 24, height: 24)
+                HStack(spacing: 2) {
+                    ForEach(story.moods, id: \.self) { mood in
+                        Image(mood.face)
+                            .resizable()
+                            .frame(width: 24, height: 24)
+                    }
+                }
             }
         }
         .padding(EdgeInsets(top: 8, leading: 8, bottom: 6, trailing: 8))

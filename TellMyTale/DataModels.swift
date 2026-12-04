@@ -22,8 +22,11 @@ struct Story: Identifiable, Codable {
     var type: StoryType
     var artImage: Data? = nil
     var title: String
+    /// The first mood picked. Use `moods` to get all of them.
     var mood: Emotions
     // Optional, so stories saved before these were added still load.
+    /// The second and third moods, when the child picked more than one.
+    var extraMoods: [Emotions]? = nil
     /// The editable PencilKit drawing (`PKDrawing.dataRepresentation()`),
     /// so the drawing can be changed later. `artImage` is its picture.
     var drawing: Data? = nil
@@ -35,6 +38,20 @@ struct Story: Identifiable, Codable {
     var fills: [PageFill]? = nil
     /// Shapes added with the Shapes tool.
     var shapes: [PageShape]? = nil
+
+    /// The most moods a child can pick for one drawing.
+    static let maxMoods = 3
+
+    /// Every mood picked for this drawing (1 to 3), in the order picked.
+    var moods: [Emotions] {
+        get { [mood] + (extraMoods ?? []) }
+        set {
+            let picked = Array(newValue.prefix(Self.maxMoods))
+            mood = picked.first ?? mood
+            let rest = Array(picked.dropFirst())
+            extraMoods = rest.isEmpty ? nil : rest
+        }
+    }
 }
 
 struct User {

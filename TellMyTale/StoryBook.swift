@@ -209,8 +209,13 @@ extension Story {
         date?.formatted(.dateTime.weekday(.wide).month(.wide).day()) ?? title
     }
 
-    /// What VoiceOver reads for the drawing: "Drawing from Mon, Nov 10, felt Happy".
+    /// The moods as words: "Happy", "Happy and Silly", "Happy, Silly and Tired".
+    var moodNames: String {
+        moods.map(\.displayName).formatted(.list(type: .and))
+    }
+
+    /// What VoiceOver reads for the drawing: "Drawing from Mon, Nov 10, felt Happy and Silly".
     var drawingDescription: String {
-        "Drawing from \(shortDay), felt \(mood.displayName)"
+        "Drawing from \(shortDay), felt \(moodNames)"
     }
 }
