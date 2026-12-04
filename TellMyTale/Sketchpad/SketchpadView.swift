@@ -51,6 +51,12 @@ struct SketchpadView: View {
     @State private var selectedShapeID: UUID?
     /// The coloring page's closed areas, for the Fill tool. Found when it opens.
     @State private var regions: PageRegions?
+    /// The coloring page's lines as a picture, drawn once, for finding areas.
+    @State private var coloringLineArt: CGImage?
+    /// Goes up with every stroke change; `regionsVersion` says which one
+    /// `regions` was found for.
+    @State private var drawingVersion = 0
+    @State private var regionsVersion = -1
     /// "Today I felt…" opens with the Sketchpad when Mood check-in is on.
     @State private var showingMoodPicker = false
     @State private var selectedMoods: [Emotions] = [.happy]
@@ -101,7 +107,6 @@ struct SketchpadView: View {
                         PageFillLayer(
                             fills: fills,
                             regions: regions,
-                            isColoringPage: coloringPage != nil,
                             pageSize: Self.pageSize,
                             scale: scale
                         )
@@ -268,10 +273,14 @@ struct SketchpadView: View {
             }
         }
         .onAppear(perform: startDrawing)
-        .task {
-            if let coloringPage, regions == nil {
-                regions = await PageRegions.find(on: coloringPage, pageSize: Self.pageSize)
+        .task(id: drawingVersion) {
+            // Find the areas again once the child pauses, so a shape they just
+            // closed is ready to fill. Fill taps also catch up if needed.
+            if drawingVersion > 0 {
+                try? await Task.sleep(for: .milliseconds(300))
+                guard !Task.isCancelled else { return }
             }
+            _ = await upToDateRegions()
         }
         .onChange(of: selectedTool) { _, tool in
             // Another tool: the shape's dragger goes away.
@@ -436,21 +445,55 @@ struct SketchpadView: View {
 
     // MARK: - Fills and shapes
 
-    /// Fills the shape under `point` (page points), or else the coloring
-    /// page's area there. On the blank Sketchpad the paper is one area.
+    /// Fills the shape under `point` (page points), or else the closed area
+    /// there: inside a shape the child drew, between a coloring page's lines,
+    /// or the open paper around everything.
     private func fill(at point: CGPoint) {
         let color = fillColor.resolve(in: EnvironmentValues())
         if let index = shapes.lastIndex(where: { $0.contains(point) }) {
             changePage { shapes[index].fillColor = color }
-        } else if coloringPage == nil {
-            changePage { fills = [PageFill(point: point, color: color)] }
-        } else if let regions, let area = regions.area(at: point) {
+            return
+        }
+        Task {
+            guard let regions = await upToDateRegions(),
+                  let area = regions.area(at: point) else { return }
             changePage {
                 // Only the last fill in an area shows, so drop earlier ones.
                 fills.removeAll { regions.area(at: $0.point) == area }
                 fills.append(PageFill(point: point, color: color))
             }
         }
+    }
+
+    /// The areas for the drawing as it is now, finding them again if a
+    /// stroke has changed since.
+    private func upToDateRegions() async -> PageRegions? {
+        if regionsVersion == drawingVersion, let regions { return regions }
+        let version = drawingVersion
+        if let coloringPage, coloringLineArt == nil {
+            coloringLineArt = PageRegions.lineArt(of: coloringPage, pageSize: Self.pageSize)
+        }
+        let found = await PageRegions.find(
+            lineArt: coloringLineArt,
+            strokes: strokesPicture(),
+            pageSize: Self.pageSize
+        )
+        // A newer stroke came in meanwhile: keep these, but they'll be redone.
+        regions = found
+        regionsVersion = version
+        return found
+    }
+
+    /// The child's strokes on a clear background, at the areas' resolution.
+    private func strokesPicture() -> CGImage? {
+        let strokes = canvasView.drawing
+        guard !strokes.strokes.isEmpty else { return nil }
+        var picture: UIImage?
+        UITraitCollection(userInterfaceStyle: .light).performAsCurrent {
+            picture = strokes.image(from: CGRect(origin: .zero, size: Self.pageSize),
+                                    scale: PageRegions.pixelsPerPoint)
+        }
+        return picture?.cgImage
     }
 
     /// Adds a shape in the middle of the page with its dragger showing. Each
@@ -520,7 +563,9 @@ struct SketchpadView: View {
 
     private func drawingCanvas(scale: CGFloat) -> some View {
         onPage(scale: scale) {
-            DrawingCanvas(canvasView: canvasView, tool: pencilKitTool, zoom: scale)
+            DrawingCanvas(canvasView: canvasView, tool: pencilKitTool, zoom: scale) {
+                drawingVersion += 1
+            }
         }
         .accessibilityLabel("Drawing paper")
     }
@@ -754,9 +799,7 @@ struct SketchpadView: View {
             if let coloringPage {
                 ColoringPageArt(page: coloringPage, scale: 1)
             }
-            if coloringPage == nil, let paint = fills.last {
-                Color(paint.color)
-            } else if let regions, let paint = regions.picture(of: fills) {
+            if let regions, let paint = regions.picture(of: fills) {
                 Image(uiImage: paint)
                     .resizable()
                     .frame(width: size.width, height: size.height)

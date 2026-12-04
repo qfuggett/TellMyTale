@@ -15,6 +15,24 @@ struct DrawingCanvas: UIViewRepresentable {
     /// Design scale of the screen. The canvas zooms by this much so the drawing
     /// is always stored in page points (992 × 768) on every iPad size.
     let zoom: CGFloat
+    /// Called after every stroke is added, erased, undone or redone.
+    var onDrawingChange: () -> Void = {}
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(onDrawingChange: onDrawingChange)
+    }
+
+    final class Coordinator: NSObject, PKCanvasViewDelegate {
+        var onDrawingChange: () -> Void
+
+        init(onDrawingChange: @escaping () -> Void) {
+            self.onDrawingChange = onDrawingChange
+        }
+
+        func canvasViewDrawingDidChange(_ canvasView: PKCanvasView) {
+            onDrawingChange()
+        }
+    }
 
     func makeUIView(context: Context) -> PKCanvasView {
         canvasView.drawingPolicy = .anyInput   // kids draw with a finger, not just Apple Pencil
@@ -26,11 +44,13 @@ struct DrawingCanvas: UIViewRepresentable {
         canvasView.showsHorizontalScrollIndicator = false
         canvasView.contentInsetAdjustmentBehavior = .never
         canvasView.tool = tool
+        canvasView.delegate = context.coordinator
         applyZoom(to: canvasView)
         return canvasView
     }
 
     func updateUIView(_ canvasView: PKCanvasView, context: Context) {
+        context.coordinator.onDrawingChange = onDrawingChange
         canvasView.tool = tool
         applyZoom(to: canvasView)
     }

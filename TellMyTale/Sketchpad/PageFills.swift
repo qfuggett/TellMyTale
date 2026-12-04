@@ -2,10 +2,11 @@
 //  PageFills.swift
 //  TellMyTale
 //
-//  The Fill tool on the page: tap a closed area between a coloring page's
-//  lines and it fills with color, like a coloring book. On the blank
-//  Sketchpad the whole paper is one area. (Shapes are filled separately;
-//  see PageShapes.swift.) Not in the designs.
+//  The Fill tool on the page: tap a closed area and it fills with color,
+//  like a paint bucket. Areas are closed off by a coloring page's lines and
+//  by the child's own strokes, so a circle they draw fills on its own and a
+//  tap outside it fills the paper around it. (Shapes from the Shapes tool are
+//  filled separately; see PageShapes.swift.) Not in the designs.
 //
 
 import SwiftUI
@@ -19,13 +20,53 @@ nonisolated struct PageFill: Codable, Equatable {
     var color: Color.Resolved
 }
 
-/// The closed areas between a coloring page's lines, found once when the
-/// page opens. Each pixel of the page (2 per point) is either part of a line
-/// or numbered with the area it's in.
+/// The closed areas between the lines on the page: a coloring page's lines
+/// and the child's strokes. Found again whenever the drawing changes. Each
+/// pixel of the page (2 per point) is either part of a line or numbered with
+/// the area it's in.
 nonisolated final class PageRegions: Sendable {
     static let pixelsPerPoint: CGFloat = 2
-    /// Pixels darker than this are line. The lines are `#1F1F1F`.
+    /// Coloring page pixels darker than this are line. The lines are `#1F1F1F`.
     private static let lineThreshold: UInt8 = 128
+    /// Drawing pixels more opaque than this are line. Low, so the Pencil's
+    /// grainy strokes still close off an area.
+    private static let strokeAlphaThreshold: UInt8 = 40
+    /// Strokes are thickened this many pixels each way, so a gap of up to
+    /// twice this (about 4 points) still closes an area.
+    private static let gapPixels = 4
+
+    /// `mask` grown by `radius` pixels in every direction (a square), in two
+    /// passes: across each row, then down each column.
+    private static func thicken(_ mask: [Bool], width: Int, height: Int, by radius: Int) -> [Bool] {
+        var across = [Bool](repeating: false, count: mask.count)
+        for y in 0..<height {
+            let row = y * width
+            var lastOn = Int.min / 2
+            for x in 0..<width {
+                if mask[row + x] { lastOn = x }
+                if x - lastOn <= radius { across[row + x] = true }
+            }
+            lastOn = Int.max / 2
+            for x in stride(from: width - 1, through: 0, by: -1) {
+                if mask[row + x] { lastOn = x }
+                if lastOn - x <= radius { across[row + x] = true }
+            }
+        }
+        var grown = [Bool](repeating: false, count: mask.count)
+        for x in 0..<width {
+            var lastOn = Int.min / 2
+            for y in 0..<height {
+                if across[y * width + x] { lastOn = y }
+                if y - lastOn <= radius { grown[y * width + x] = true }
+            }
+            lastOn = Int.max / 2
+            for y in stride(from: height - 1, through: 0, by: -1) {
+                if across[y * width + x] { lastOn = y }
+                if lastOn - y <= radius { grown[y * width + x] = true }
+            }
+        }
+        return grown
+    }
 
     let width: Int
     let height: Int
@@ -33,9 +74,10 @@ nonisolated final class PageRegions: Sendable {
     private let labels: [Int32]
     private let areaCount: Int
 
-    /// Draws `page` the way it sits on the paper and finds its areas.
+    /// The coloring page's lines, drawn the way the page sits on the paper.
+    /// Drawn once per page; pass it to `find` each time.
     @MainActor
-    static func find(on page: ColoringPage, pageSize: CGSize) async -> PageRegions? {
+    static func lineArt(of page: ColoringPage, pageSize: CGSize) -> CGImage? {
         let art = ZStack(alignment: .topLeading) {
             Color.white
             ColoringPageArt(page: page, scale: 1)
@@ -46,35 +88,75 @@ nonisolated final class PageRegions: Sendable {
 
         let renderer = ImageRenderer(content: art)
         renderer.scale = pixelsPerPoint
-        guard let lineArt = renderer.cgImage else { return nil }
+        return renderer.cgImage
+    }
+
+    /// Finds the areas closed off by the coloring page's `lineArt` (if any)
+    /// and the child's `strokes` (the PencilKit drawing as a picture with a
+    /// clear background), both at 2 pixels per point.
+    static func find(lineArt: CGImage?, strokes: CGImage?, pageSize: CGSize) async -> PageRegions? {
+        let width = Int((pageSize.width * pixelsPerPoint).rounded())
+        let height = Int((pageSize.height * pixelsPerPoint).rounded())
         return await Task.detached(priority: .userInitiated) {
-            PageRegions(lineArt: lineArt)
+            PageRegions(lineArt: lineArt, strokes: strokes, width: width, height: height)
         }.value
     }
 
-    private init?(lineArt: CGImage) {
-        let width = lineArt.width
-        let height = lineArt.height
-        var gray = [UInt8](repeating: 255, count: width * height)
-        let drawn = gray.withUnsafeMutableBytes { bytes -> Bool in
-            guard let context = CGContext(
-                data: bytes.baseAddress, width: width, height: height,
-                bitsPerComponent: 8, bytesPerRow: width,
-                space: CGColorSpaceCreateDeviceGray(),
-                bitmapInfo: CGImageAlphaInfo.none.rawValue
-            ) else { return false }
-            context.draw(lineArt, in: CGRect(x: 0, y: 0, width: width, height: height))
-            return true
+    private init?(lineArt: CGImage?, strokes: CGImage?, width: Int, height: Int) {
+        guard width > 0, height > 0 else { return nil }
+        let rect = CGRect(x: 0, y: 0, width: width, height: height)
+
+        // true where there's a line: coloring page ink or a stroke.
+        var isLine = [Bool](repeating: false, count: width * height)
+
+        if let lineArt {
+            var gray = [UInt8](repeating: 255, count: width * height)
+            let drawn = gray.withUnsafeMutableBytes { bytes -> Bool in
+                guard let context = CGContext(
+                    data: bytes.baseAddress, width: width, height: height,
+                    bitsPerComponent: 8, bytesPerRow: width,
+                    space: CGColorSpaceCreateDeviceGray(),
+                    bitmapInfo: CGImageAlphaInfo.none.rawValue
+                ) else { return false }
+                context.draw(lineArt, in: rect)
+                return true
+            }
+            guard drawn else { return nil }
+            for i in 0..<isLine.count where gray[i] < Self.lineThreshold {
+                isLine[i] = true
+            }
         }
-        guard drawn else { return nil }
+
+        if let strokes {
+            var rgba = [UInt8](repeating: 0, count: width * height * 4)
+            let drawn = rgba.withUnsafeMutableBytes { bytes -> Bool in
+                guard let context = CGContext(
+                    data: bytes.baseAddress, width: width, height: height,
+                    bitsPerComponent: 8, bytesPerRow: width * 4,
+                    space: CGColorSpaceCreateDeviceRGB(),
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+                ) else { return false }
+                context.draw(strokes, in: rect)
+                return true
+            }
+            guard drawn else { return nil }
+            var strokeLine = [Bool](repeating: false, count: width * height)
+            for i in 0..<strokeLine.count where rgba[i * 4 + 3] > Self.strokeAlphaThreshold {
+                strokeLine[i] = true
+            }
+            // Thicken strokes so small gaps where a child's line doesn't quite
+            // meet (and the Pencil's grain) don't let the paint leak out.
+            let grown = Self.thicken(strokeLine, width: width, height: height, by: Self.gapPixels)
+            for i in 0..<isLine.count where grown[i] { isLine[i] = true }
+        }
 
         // Number the areas with a scanline flood fill from each pixel not yet
         // numbered. 0 means "not numbered yet" while this runs.
         var labels = [Int32](repeating: 0, count: width * height)
         var count: Int32 = 0
         labels.withUnsafeMutableBufferPointer { labels in
-            gray.withUnsafeBufferPointer { gray in
-                for i in 0..<labels.count where gray[i] < Self.lineThreshold {
+            isLine.withUnsafeBufferPointer { isLine in
+                for i in 0..<labels.count where isLine[i] {
                     labels[i] = -1
                 }
 
@@ -130,7 +212,7 @@ nonisolated final class PageRegions: Sendable {
         let x = Int(point.x * Self.pixelsPerPoint)
         let y = Int(point.y * Self.pixelsPerPoint)
         // Rings of growing size around the tap; a line is about 7 pixels wide.
-        for radius in 0...12 {
+        for radius in 0...(12 + Self.gapPixels) {
             for dy in -radius...radius {
                 for dx in -radius...radius where max(abs(dx), abs(dy)) == radius {
                     let px = x + dx, py = y + dy
@@ -164,10 +246,12 @@ nonisolated final class PageRegions: Sendable {
                     for i in 0..<pixels.count where labels[i] > 0 {
                         pixels[i] = colors[Int(labels[i])]
                     }
-                    // Line pixels take the color of an area up to 3 pixels away.
+                    // Line pixels take the color of a nearby area, so the paint
+                    // tucks under the line (and under a stroke's thickened edge).
+                    let reach = Self.gapPixels + 3
                     for i in 0..<pixels.count where labels[i] < 0 {
                         let x = i % width, y = i / width
-                        search: for distance in 1...3 {
+                        search: for distance in 1...reach {
                             for (dx, dy) in [(distance, 0), (-distance, 0), (0, distance), (0, -distance)] {
                                 let nx = x + dx, ny = y + dy
                                 guard nx >= 0, ny >= 0, nx < width, ny < height else { continue }
@@ -212,12 +296,10 @@ nonisolated final class PageRegions: Sendable {
     }
 }
 
-/// The fills, drawn under the child's drawing. `regions` is nil on the blank
-/// Sketchpad, where the whole paper is one area.
+/// The fills, drawn under the child's drawing.
 struct PageFillLayer: View {
     let fills: [PageFill]
     let regions: PageRegions?
-    let isColoringPage: Bool
     let pageSize: CGSize
     let scale: CGFloat
 
@@ -230,18 +312,14 @@ struct PageFillLayer: View {
 
     var body: some View {
         ZStack {
-            if !isColoringPage {
-                if let last = fills.last {
-                    Color(last.color)
-                }
-            } else if let picture {
+            if let picture {
                 Image(uiImage: picture)
                     .resizable()
             }
         }
         .frame(width: pageSize.width * scale, height: pageSize.height * scale)
         .task(id: PictureKey(fills: fills, regions: regions.map(ObjectIdentifier.init))) {
-            guard isColoringPage, let regions else {
+            guard let regions else {
                 picture = nil
                 return
             }

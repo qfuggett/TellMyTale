@@ -213,8 +213,8 @@ struct TextEntryPopup: View {
         self.onDone = onDone
     }
 
-    /// The crayons, without white: white words don't show on the paper.
-    private static let crayons = BrushColorWheel.crayons.filter { $0.name != "White" }
+    /// The same crayons as the Brush, white included (for words on dark paint).
+    private static let crayons = BrushColorWheel.crayons
     private let colorColumns = Array(repeating: GridItem(.fixed(46), spacing: 10), count: 9)
 
     var body: some View {
@@ -242,6 +242,7 @@ struct TextEntryPopup: View {
                     TextField("Type here", text: $text)
                         .font(.rounded(fieldFontSize, .bold))
                         .foregroundColor(Color(color))
+                        .lightInkOutline(isLight: color.isNearWhite)
                         .tint(Color.navy900)
                         .focused($isTyping)
                         .submitLabel(.done)
@@ -362,6 +363,7 @@ private struct WordSizeButton: View {
             Text("Aa")
                 .font(.rounded(option.sampleSize, .heavy))
                 .foregroundStyle(Color(color))
+                .lightInkOutline(isLight: color.isNearWhite)
                 .frame(width: 90, height: 102)
                 .background(shape.fill(isSelected ? Color.orange100 : Color.white))
                 .overlay(shape.strokeBorder(isSelected ? Color.orange500 : Color.navy900,
@@ -372,5 +374,22 @@ private struct WordSizeButton: View {
         .buttonStyle(PressFadeStyle())
         .accessibilityLabel("\(option.name) words")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+extension Color.Resolved {
+    /// White and near-white, which would vanish on the popup's white boxes.
+    var isNearWhite: Bool { red > 0.92 && green > 0.92 && blue > 0.92 }
+}
+
+private extension View {
+    /// A thin navy edge around white letters, so they show on white.
+    func lightInkOutline(isLight: Bool) -> some View {
+        let edge = isLight ? Color.navy900 : .clear
+        return self
+            .shadow(color: edge, radius: 0, x: 1, y: 1)
+            .shadow(color: edge, radius: 0, x: -1, y: -1)
+            .shadow(color: edge, radius: 0, x: 1, y: -1)
+            .shadow(color: edge, radius: 0, x: -1, y: 1)
     }
 }

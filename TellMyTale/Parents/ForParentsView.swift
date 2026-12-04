@@ -24,7 +24,7 @@ struct ForParentsView: View {
     @State private var changingPassword = false
     @State private var passwordChanged = false
     @State private var notificationsBlocked = false
-    @State private var drawings: [Image] = []
+    @State private var choosingDrawings = false
 
     private let biometry = ParentAuth.biometry
     private static let presetMinutes = [15, 30, 45, 60]
@@ -90,10 +90,9 @@ struct ForParentsView: View {
         .onChange(of: settings.drawingReminderOn) { _, isOn in
             updateReminder(isOn)
         }
-        .onAppear {
-            drawings = storiesManager.stories
-                .compactMap { $0.artImage.flatMap(UIImage.init(data:)) }
-                .map(Image.init(uiImage:))
+        .sheet(isPresented: $choosingDrawings) {
+            ShareDrawingsSheet(stories: storiesManager.stories)
+                .presentationSizing(.page)
         }
     }
 
@@ -303,13 +302,6 @@ struct ForParentsView: View {
                 )
                 RowDivider()
                 SwitchRow(
-                    icon: .symbol("music.note"),
-                    title: "Sounds & music",
-                    subtitle: "Tool sounds and background music",
-                    isOn: $settings.soundsOn
-                )
-                RowDivider()
-                SwitchRow(
                     icon: .accented("bell.badge"),
                     title: "Drawing reminder",
                     subtitle: "Daily at \(ParentSettings.clockTime(settings.reminderMinutes))",
@@ -332,10 +324,11 @@ struct ForParentsView: View {
         }
     }
 
-    /// Opens the share sheet, where "Save Image" puts drawings in Photos.
+    /// Opens a picker of the saved drawings; the parent shares only the
+    /// ones they choose.
     @ViewBuilder
     private var shareRow: some View {
-        if drawings.isEmpty {
+        if !storiesManager.stories.contains(where: { $0.artImage != nil }) {
             ChevronRowLabel(
                 icon: .symbol("square.and.arrow.up"),
                 title: "Share the storybook",
@@ -344,11 +337,13 @@ struct ForParentsView: View {
             .opacity(0.5)
             .accessibilityElement(children: .combine)
         } else {
-            ShareLink(items: drawings, preview: { SharePreview("Drawing from Tell My Tale", image: $0) }) {
+            Button {
+                choosingDrawings = true
+            } label: {
                 ChevronRowLabel(
                     icon: .symbol("square.and.arrow.up"),
                     title: "Share the storybook",
-                    subtitle: "Save drawings to Photos or send to family"
+                    subtitle: "Pick drawings to save to Photos or send to family"
                 )
             }
             .buttonStyle(PressFadeStyle())

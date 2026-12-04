@@ -45,10 +45,6 @@ final class ParentSettings {
         didSet { defaults.set(moodCheckInOn, forKey: Key.moodCheckInOn) }
     }
 
-    var soundsOn: Bool {
-        didSet { defaults.set(soundsOn, forKey: Key.soundsOn) }
-    }
-
     var drawingReminderOn: Bool {
         didSet { defaults.set(drawingReminderOn, forKey: Key.drawingReminderOn) }
     }
@@ -75,7 +71,6 @@ final class ParentSettings {
         bedtimeLockOn = stored(Key.bedtimeLockOn, true)
         bedtimeMinutes = stored(Key.bedtimeMinutes, 19 * 60 + 30)
         moodCheckInOn = stored(Key.moodCheckInOn, true)
-        soundsOn = stored(Key.soundsOn, false)
         drawingReminderOn = stored(Key.drawingReminderOn, false)
         reminderMinutes = stored(Key.reminderMinutes, 16 * 60)
     }
@@ -99,7 +94,6 @@ final class ParentSettings {
         static let bedtimeLockOn = "parents.bedtimeLockOn"
         static let bedtimeMinutes = "parents.bedtimeMinutes"
         static let moodCheckInOn = "parents.moodCheckInOn"
-        static let soundsOn = "parents.soundsOn"
         static let drawingReminderOn = "parents.drawingReminderOn"
         static let reminderMinutes = "parents.reminderMinutes"
     }
