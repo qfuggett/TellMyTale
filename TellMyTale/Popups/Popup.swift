@@ -16,6 +16,9 @@ struct Popup<Content: View>: View {
     var fill: Color = .white
     /// The design scale, from `DesignScreen`.
     let scale: CGFloat
+    /// Centered when nil. Otherwise the card's distance from the top of the
+    /// screen, in design points, e.g. to stay clear of the keyboard.
+    var top: CGFloat? = nil
     @ViewBuilder let content: Content
 
     private static var borderWidth: CGFloat { 4 }
@@ -41,9 +44,11 @@ struct Popup<Content: View>: View {
                         .shadow(color: Color.scrim.opacity(0.35), radius: 30, y: 24)
                 )
                 .overlay(shape.strokeBorder(Color.sky300, lineWidth: Self.borderWidth))
-                .scaleEffect(scale)
+                .scaleEffect(scale, anchor: top == nil ? .center : .top)
                 .accessibilityElement(children: .contain)
                 .accessibilityAddTraits(.isModal)
+                .padding(.top, (top ?? 0) * scale)
+                .frame(maxHeight: .infinity, alignment: top == nil ? .center : .top)
         }
     }
 }

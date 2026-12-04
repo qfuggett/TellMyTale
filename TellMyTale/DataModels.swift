@@ -23,6 +23,14 @@ struct Story: Identifiable, Codable {
     var artImage: Data? = nil
     var title: String
     var mood: Emotions
+    // Optional, so stories saved before these were added still load.
+    /// The editable PencilKit drawing (`PKDrawing.dataRepresentation()`),
+    /// so the drawing can be changed later. `artImage` is its picture.
+    var drawing: Data? = nil
+    /// Words typed on the page with the Text tool.
+    var textItems: [TextItem]? = nil
+    /// When the story was first saved.
+    var date: Date? = nil
 }
 
 struct User {

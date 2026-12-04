@@ -6,6 +6,7 @@ import SwiftUI
 enum AppScreen: Hashable {
     case main
     case sketchpad
+    case coloringBook
     case myStories
     case forParents
 }
@@ -21,11 +22,14 @@ struct ContentView: View {
             case .main:
                 MainPageView(
                     onOpenSketchpad: { screen = .sketchpad },
+                    onOpenColoringBook: { screen = .coloringBook },
                     onOpenMyStories: { screen = .myStories },
                     onOpenForParents: { setParentGate(shown: true) }
                 )
             case .sketchpad:
                 SketchpadView(onGoToMain: { screen = .main })
+            case .coloringBook:
+                SchoolBackgroundView(onGoToMain: { screen = .main })
             case .myStories:
                 NavigationStack {
                     AllStoriesView()

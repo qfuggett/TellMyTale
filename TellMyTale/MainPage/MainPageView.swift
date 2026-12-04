@@ -10,6 +10,7 @@ import SwiftUI
 
 struct MainPageView: View {
     var onOpenSketchpad: () -> Void = {}
+    var onOpenColoringBook: () -> Void = {}
     var onOpenMyStories: () -> Void = {}
     var onOpenForParents: () -> Void = {}
 
@@ -26,9 +27,7 @@ struct MainPageView: View {
                 AppTileButton(title: "Sketchpad", art: .tileSketchpad, action: onOpenSketchpad)
                     .place(x: 158, y: 180)
 
-                // The Coloring Book belongs to another story; it's shown but
-                // not wired up yet.
-                AppTileButton(title: "Coloring Book", art: .tileColoringBook) {}
+                AppTileButton(title: "Coloring Book", art: .tileColoringBook, action: onOpenColoringBook)
                     .place(x: 495, y: 180)
 
                 AppTileButton(title: "My Stories", art: .tileMyStories, action: onOpenMyStories)

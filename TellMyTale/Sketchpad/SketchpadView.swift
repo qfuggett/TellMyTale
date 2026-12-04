@@ -5,6 +5,7 @@
 //  The drawing screen: a spiral-bound sheet of paper on a sky-blue desk,
 //  with the tool rail on the right. Layout follows Screen specs → 2. Sketchpad,
 //  with a Main button added above the paper (the paper is shorter to fit it).
+//  The Coloring Book uses it too, with a coloring page on the paper.
 //
 
 import PencilKit
@@ -17,10 +18,17 @@ struct SketchpadView: View {
         case text, fill, brush, pencil, eraser, shapes
     }
 
+    /// The Coloring Book page on the paper, or nil for a blank Sketchpad page.
+    var coloringPage: ColoringPage? = nil
     /// Returns to the Main Page.
     var onGoToMain: () -> Void = {}
 
     @State private var canvasView = PKCanvasView()
+    /// Words typed on the page with the Text tool.
+    @State private var textItems: [TextItem] = []
+    /// The words in "Add your words": new ones, or ones already on the page.
+    @State private var wordsBeingTyped: TextItem?
+    @State private var showingSaved = false
     @State private var selectedTool: Tool = .brush
     @State private var brushColor: Color = .black
     @State private var showingColorWheel = false
@@ -61,17 +69,53 @@ struct SketchpadView: View {
                     }
                     .designScaled(scale)
 
-                    // 2. The drawing canvas sits on the paper's inner box. It isn't
+                    // 2. The coloring page's white shapes and lines, under the coloring.
+                    if let coloringPage {
+                        onPage(scale: scale) {
+                            ColoringPageArt(page: coloringPage, scale: scale)
+                        }
+                        .allowsHitTesting(false)
+                    }
+
+                    // 3. The drawing canvas sits on the paper's inner box. It isn't
                     //    scaled like the rest so strokes stay sharp; it zooms instead.
                     drawingCanvas(scale: scale)
 
-                    // 3. Spiral, tape and the controls sit on top of the drawing.
+                    // 4. The coloring page's lines again, so paint never hides
+                    //    them, then the child's words.
+                    if let coloringPage {
+                        onPage(scale: scale) {
+                            ColoringPageInk(page: coloringPage, scale: scale)
+                        }
+                        .allowsHitTesting(false)
+                    }
+
+                    onPage(scale: scale) {
+                        PageWordsLayer(
+                            items: $textItems,
+                            isEditing: selectedTool == .text,
+                            pageSize: Self.pageSize,
+                            scale: scale
+                        ) { point in
+                            setTextEntry(TextItem(text: "", center: point, color: brushColor.resolve(in: EnvironmentValues())))
+                        } onEdit: { words in
+                            setTextEntry(words)
+                        }
+                    }
+
+                    // 5. Spiral, tape and the controls sit on top of the drawing.
                     ZStack(alignment: .topLeading) {
                         decorations
 
                         PillButton(title: "Main", icon: .home, action: onGoToMain)
                             .accessibilityLabel("Main page")
                             .place(x: Self.mainButtonOrigin.x, y: Self.mainButtonOrigin.y)
+
+                        if showingSaved {
+                            SavedBadge()
+                                .place(x: Self.paperFrame.midX - SavedBadge.width / 2, y: Self.mainButtonOrigin.y)
+                                .transition(.opacity)
+                        }
 
                         toolRail
                             .frame(width: 120, height: Design.screenSize.height)
@@ -80,7 +124,20 @@ struct SketchpadView: View {
                     .designScaled(scale)
                 }
 
-                // 4. Popups cover the whole display, not just the design area.
+                // 6. Popups cover the whole display, not just the design area.
+                if let words = wordsBeingTyped {
+                    TextEntryPopup(
+                        text: words.text,
+                        canRemove: textItems.contains { $0.id == words.id },
+                        scale: scale
+                    ) {
+                        setTextEntry(nil)
+                    } onDone: { text in
+                        finishTyping(words, text: text)
+                    }
+                    .transition(.opacity)
+                }
+
                 if showingMoodPicker {
                     MoodPicker(mood: selectedMood, scale: scale) {
                         setMoodPicker(shown: false)
@@ -151,6 +208,7 @@ struct SketchpadView: View {
             withAnimation(.easeOut(duration: 0.2)) {
                 showingTimeWarning = false
                 showingMoodPicker = false
+                wordsBeingTyped = nil
                 lock = reason
             }
         } else if !hasWarned, !showingMoodPicker,
@@ -168,7 +226,7 @@ struct SketchpadView: View {
         withAnimation(.easeOut(duration: 0.2)) {
             lock = nil
             // Locked before anything was drawn: start with the mood check-in.
-            if canvasView.drawing.strokes.isEmpty && settings.moodCheckInOn {
+            if isPageEmpty && settings.moodCheckInOn {
                 showingMoodPicker = true
             }
         }
@@ -176,39 +234,77 @@ struct SketchpadView: View {
 
     // MARK: - Saving
 
-    /// Saves the drawing as a story, or updates the story it was saved as.
-    private func saveDrawing() {
-        let drawing = canvasView.drawing
-        guard !drawing.strokes.isEmpty else { return }
+    /// Nothing drawn or typed yet.
+    private var isPageEmpty: Bool {
+        canvasView.drawing.strokes.isEmpty && textItems.isEmpty
+    }
 
-        // The paper's inner box, in the canvas's page points.
-        let page = Self.paperFrame.insetBy(dx: Self.paperBorder, dy: Self.paperBorder)
-        let bounds = CGRect(origin: .zero, size: page.size)
-        var art = UIImage()
-        // Light mode, so PencilKit doesn't flip dark ink to light.
-        UITraitCollection(userInterfaceStyle: .light).performAsCurrent {
-            art = drawing.image(from: bounds, scale: 2)
-        }
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 2
-        let picture = UIGraphicsImageRenderer(size: bounds.size, format: format).image { _ in
-            UIColor(Color.paper).setFill()
-            UIRectFill(bounds)
-            art.draw(in: bounds)
-        }
-        let png = picture.pngData()
+    /// Saves the drawing as a story, or updates the story it was saved as.
+    /// Returns false when there's nothing to save.
+    @discardableResult
+    private func saveDrawing() -> Bool {
+        guard !isPageEmpty else { return false }
+        let png = captureDrawingImageData()
+        let drawing = canvasView.drawing.dataRepresentation()
 
         if let savedStoryID,
            var story = storiesManager.stories.first(where: { $0.id == savedStoryID }) {
             story.artImage = png
             story.mood = selectedMood
+            story.drawing = drawing
+            story.textItems = textItems
             storiesManager.update(story)
         } else {
-            var story = Story(story_id: UUID().uuidString, type: .sketch, title: "My Sketch", mood: selectedMood)
-            story.artImage = png
+            var story = Story(
+                story_id: UUID().uuidString,
+                type: coloringPage?.storyType ?? .sketch,
+                artImage: png,
+                title: coloringPage?.storyTitle ?? "My Sketch",
+                mood: selectedMood
+            )
+            story.drawing = drawing
+            story.textItems = textItems
+            story.date = .now
             storiesManager.add(story)
             savedStoryID = story.id
         }
+        return true
+    }
+
+    /// The Save button: saves, then says so for a moment.
+    private func saveAndConfirm() {
+        guard saveDrawing() else { return }
+        AccessibilityNotification.Announcement("Saved to My Stories").post()
+        withAnimation(.easeOut(duration: 0.2)) { showingSaved = true }
+        Task {
+            try? await Task.sleep(for: .seconds(2))
+            withAnimation(.easeOut(duration: 0.3)) { showingSaved = false }
+        }
+    }
+
+    // MARK: - Words
+
+    private func setTextEntry(_ words: TextItem?) {
+        withAnimation(.easeOut(duration: 0.2)) {
+            wordsBeingTyped = words
+        }
+    }
+
+    /// Adds, changes or (when empty) removes the words that were being typed.
+    private func finishTyping(_ words: TextItem, text: String) {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let index = textItems.firstIndex(where: { $0.id == words.id }) {
+            if text.isEmpty {
+                textItems.remove(at: index)
+            } else {
+                textItems[index].text = text
+            }
+        } else if !text.isEmpty {
+            var added = words
+            added.text = text
+            textItems.append(added)
+        }
+        setTextEntry(nil)
     }
 
     // MARK: - Paper
@@ -223,7 +319,22 @@ struct SketchpadView: View {
             .accessibilityHidden(true)
     }
 
+    /// The paper's inner box, where the drawing goes. The drawing, words and
+    /// coloring page are all measured in its points.
+    private static var pageSize: CGSize {
+        paperFrame.insetBy(dx: paperBorder, dy: paperBorder).size
+    }
+
     private func drawingCanvas(scale: CGFloat) -> some View {
+        onPage(scale: scale) {
+            DrawingCanvas(canvasView: canvasView, tool: pencilKitTool, zoom: scale)
+        }
+        .accessibilityLabel("Drawing paper")
+    }
+
+    /// Puts `content` on the paper's inner box, clipped to its corners. It
+    /// isn't scaled like the rest so it stays sharp; it's drawn at `scale`.
+    private func onPage(scale: CGFloat, @ViewBuilder _ content: () -> some View) -> some View {
         // The paper's inner box: its corner radii shrink by the border width.
         let inner = Self.paperFrame.insetBy(dx: Self.paperBorder, dy: Self.paperBorder)
         let innerShape = HandDrawnShape.points(
@@ -231,11 +342,10 @@ struct SketchpadView: View {
             [26, 14, 30, 18].map { $0 * scale }
         )
 
-        return DrawingCanvas(canvasView: canvasView, tool: pencilKitTool, zoom: scale)
-            .frame(width: inner.width * scale, height: inner.height * scale)
+        return content()
+            .frame(width: inner.width * scale, height: inner.height * scale, alignment: .topLeading)
             .clipShape(innerShape)
             .offset(x: inner.minX * scale, y: inner.minY * scale)
-            .accessibilityLabel("Drawing paper")
     }
 
     private var pencilKitTool: any PKTool {
@@ -308,15 +418,17 @@ struct SketchpadView: View {
             }
 
             VStack(spacing: 7) {
-                // Text, Fill and Shapes are built in their own stories; until
-                // then they don't take the selection away from the brush.
+                // Fill and Shapes are built in their own stories; until then
+                // they don't take the selection away from the brush.
                 ToolButton(
                     title: "Text",
                     shape: .percent([48, 52, 46, 54], [54, 46, 52, 48]), tilt: -3,
                     look: look(for: .text)
                 ) {
                     TextToolIcon(size: 38)
-                } action: {}
+                } action: {
+                    selectedTool = .text
+                }
 
                 ToolButton(
                     title: "Fill",
@@ -379,7 +491,7 @@ struct SketchpadView: View {
                 setMoodPicker(shown: true)
             }
 
-            // Saving is its own story.
+            // Saves to My Stories. Saving again updates the same story.
             ToolButton(
                 title: "Save",
                 shape: .percent([48, 52, 52, 48], [54, 48, 52, 46]), tilt: 3,
@@ -387,15 +499,7 @@ struct SketchpadView: View {
             ) {
                 icon(.toolSave, size: 38)
             } action: {
-                let artData = captureDrawingImageData()
-                let story = Story(
-                    story_id: UUID().uuidString,
-                    type: .sketch,
-                    artImage: artData,
-                    title: "My Sketch",
-                    mood: selectedMood
-                )
-                storiesManager.add(story)
+                saveAndConfirm()
             }
         }
     }
@@ -416,10 +520,60 @@ struct SketchpadView: View {
             .frame(width: size, height: size)
     }
     
+    /// The whole page as a PNG for My Stories: paper, coloring page, drawing
+    /// and words.
     private func captureDrawingImageData(scale: CGFloat = 2.0) -> Data? {
-        let inner = Self.paperFrame.insetBy(dx: Self.paperBorder, dy: Self.paperBorder)
-        let image = canvasView.drawing.image(from: CGRect(origin: .zero, size: inner.size), scale: scale)
-        return image.pngData()
+        let size = Self.pageSize
+        var drawing = UIImage()
+        // Light mode, so PencilKit doesn't flip dark ink to light.
+        UITraitCollection(userInterfaceStyle: .light).performAsCurrent {
+            drawing = canvasView.drawing.image(from: CGRect(origin: .zero, size: size), scale: scale)
+        }
+
+        let picture = ZStack(alignment: .topLeading) {
+            Color.paper
+            if let coloringPage {
+                ColoringPageArt(page: coloringPage, scale: 1)
+            }
+            Image(uiImage: drawing)
+                .resizable()
+                .frame(width: size.width, height: size.height)
+            if let coloringPage {
+                ColoringPageInk(page: coloringPage, scale: 1)
+            }
+            PageWordsLayer(items: .constant(textItems), isEditing: false, pageSize: size, scale: 1)
+        }
+        // Top-left, like the page on screen: the coloring page is taller
+        // than the paper and would otherwise be centered.
+        .frame(width: size.width, height: size.height, alignment: .topLeading)
+        .clipped()
+        .environment(\.colorScheme, .light)
+
+        let renderer = ImageRenderer(content: picture)
+        renderer.scale = scale
+        return renderer.uiImage?.pngData()
+    }
+}
+
+/// "Saved!" for a moment after the Save button, above the paper.
+private struct SavedBadge: View {
+    static let width: CGFloat = 270
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "checkmark.circle.fill")
+                .font(.system(size: 22, weight: .bold))
+                .foregroundStyle(Color.orange500)
+            Text("Saved to My Stories")
+                .font(.buttonMedium)
+                .foregroundStyle(Color.navy900)
+        }
+        .frame(width: Self.width, height: 54)
+        .background(Capsule().fill(Color.white))
+        .overlay(Capsule().strokeBorder(Color.navy900, lineWidth: 4))
+        .background(Capsule().fill(Color.navy900).offset(y: 4))
+        .accessibilityHidden(true)
+        .allowsHitTesting(false)
     }
 }
 
