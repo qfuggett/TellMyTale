@@ -29,3 +29,8 @@ The core experience works offline without an account or backend. Parents can cho
 ## Credits
 
 Created as a team project at the Apple Developer Academy.
+- **Project Manager**: QueenTesa Fuggett
+- **Design**: Sabrina Araj
+- **Design**: Aries Jasper
+- **Programming**: Bryce White
+- **Programming**: Nor-Addin Al-Quhaif 
