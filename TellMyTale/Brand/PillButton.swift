@@ -64,7 +64,9 @@ private struct PillButtonStyle: ButtonStyle {
         configuration.label
             .padding(.leading, 16)
             .padding(.trailing, 22)
-            .frame(height: 54)
+            .padding(.vertical, 8)
+            // Grows taller with the reader's text size; 54 pt at the default size.
+            .frame(minHeight: 54)
             .background(shape.fill(Color.white))
             .overlay(shape.strokeBorder(Color.navy900, lineWidth: 4))
             .offset(y: pressed ? 3 : 0)

@@ -20,6 +20,7 @@ struct PrimaryButton: View {
             Text(title)
                 .font(.buttonLarge)
                 .foregroundStyle(Color.navy900)
+                .multilineTextAlignment(.center)
         }
         .buttonStyle(PrimaryButtonStyle(sidePadding: sidePadding))
     }
@@ -35,7 +36,9 @@ private struct PrimaryButtonStyle: ButtonStyle {
 
         configuration.label
             .padding(.horizontal, sidePadding)
-            .frame(height: 64)
+            .padding(.vertical, 10)
+            // Grows taller with the reader's text size; 64 pt at the default size.
+            .frame(minHeight: 64)
             .background(shape.fill(Color.orange500))
             .offset(y: pressed ? 4 : 0)
             .background(shape.fill(Color.orange700).offset(y: 5))

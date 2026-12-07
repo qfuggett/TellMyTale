@@ -76,7 +76,10 @@ private struct ToolButtonStyle: ButtonStyle {
                 Text(title)
                     .font(.toolLabel)
                     .foregroundStyle(Color.navy900)
-                    .fixedSize()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: 120)
             }
         }
         .contentShape(Rectangle())

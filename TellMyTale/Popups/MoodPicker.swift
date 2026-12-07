@@ -141,7 +141,9 @@ private struct MoodTile: View {
                 Text(mood.displayName)
                     .font(.moodLabel(selected: isSelected))
                     .foregroundStyle(Color.navy900)
-                    .frame(height: 24)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .frame(minHeight: 24)
             }
             // 14 / 8 / 12 inside a 4 pt border.
             .padding(EdgeInsets(top: 18, leading: 12, bottom: 16, trailing: 12))

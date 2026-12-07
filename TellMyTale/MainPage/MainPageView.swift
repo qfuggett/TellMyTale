@@ -21,8 +21,11 @@ struct MainPageView: View {
             ZStack(alignment: .topLeading) {
                 doodles
 
+                // Centered on the screen (x 370 at the default text size),
+                // so it stays centered when larger text makes it wider.
                 TitleBanner()
-                    .place(x: 370, y: 42)
+                    .frame(width: Design.screenSize.width)
+                    .place(x: 0, y: 42)
 
                 AppTileButton(title: "Sketchpad", art: .tileSketchpad, action: onOpenSketchpad)
                     .place(x: 158, y: 180)
@@ -30,19 +33,23 @@ struct MainPageView: View {
                 AppTileButton(title: "Coloring Book", art: .tileColoringBook, action: onOpenColoringBook)
                     .place(x: 495, y: 180)
 
-                AppTileButton(title: "My Stories", art: .tileMyStories, action: onOpenMyStories)
-                    .place(x: 832, y: 180)
+                // Stacked, so For Parents moves down when larger text makes
+                // the My Stories label taller. At the default text size it
+                // sits at y 496, as designed.
+                VStack(spacing: 86) {
+                    AppTileButton(title: "My Stories", art: .tileMyStories, action: onOpenMyStories)
 
-                AppTileButton(
-                    title: "For Parents",
-                    art: .tileForParents,
-                    style: .settings,
-                    tileSize: CGSize(width: 119, height: 115),
-                    pillSize: CGSize(width: 137, height: 35),
-                    isLocked: true,
-                    action: onOpenForParents
-                )
-                .place(x: 832, y: 496)
+                    AppTileButton(
+                        title: "For Parents",
+                        art: .tileForParents,
+                        style: .settings,
+                        tileSize: CGSize(width: 119, height: 115),
+                        pillSize: CGSize(width: 137, height: 35),
+                        isLocked: true,
+                        action: onOpenForParents
+                    )
+                }
+                .place(x: 832, y: 180)
             }
             .designScaled(scale)
         }
@@ -81,7 +88,9 @@ private struct TitleBanner: View {
                 .foregroundStyle(Color.navy900)
             star
         }
-        .frame(width: 440, height: 96)
+        .padding(.horizontal, 28)
+        .padding(.vertical, 8)
+        .frame(minWidth: 440, minHeight: 96)
         .background(shape.fill(Color.orange500))
         .overlay(shape.strokeBorder(Color.navy900, lineWidth: 4))
         .background(shape.fill(Color.navy900).offset(y: 7))

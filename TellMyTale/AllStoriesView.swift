@@ -95,6 +95,8 @@ struct AllStoriesView: View {
                 Text("My Stories")
                     .font(.screenTitle)
                     .foregroundStyle(Color.navy900)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
                     .accessibilityAddTraits(.isHeader)
             }
 
@@ -109,6 +111,8 @@ struct AllStoriesView: View {
                     Text("Page \(spread + 1) of \(spreadCount)")
                         .font(.rounded(18, .bold))
                         .foregroundStyle(Color.navy900)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
                         .frame(minWidth: 96)
                     RoundArrowButton(direction: .forward, label: "Next page") {
                         turnPage(by: 1, of: spreadCount)
@@ -117,7 +121,7 @@ struct AllStoriesView: View {
                 }
             }
         }
-        .frame(height: 64)
+        .frame(minHeight: 64)
     }
 
     private func turnPage(by step: Int, of spreadCount: Int) {
@@ -147,12 +151,16 @@ struct AllStoriesView: View {
             Text(title ?? " ")
                 .font(.pageTitle)
                 .foregroundStyle(Color.navy900)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityHidden(title == nil)
             Spacer()
             Text(detail)
                 .font(.meta)
                 .foregroundStyle(Color.inkMuted)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
         }
     }
 
@@ -226,6 +234,8 @@ private struct TurnPageCorner: View {
                     Text("Turn page")
                         .font(.rounded(16, .bold))
                         .foregroundStyle(Color.navy900)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
                     Image(.chevronRight)
                         .renderingMode(.template)
                         .resizable()

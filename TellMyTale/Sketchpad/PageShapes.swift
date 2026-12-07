@@ -398,6 +398,8 @@ private struct ShapeTile: View {
                 Text(kind.name)
                     .font(.rounded(16, .bold))
                     .foregroundStyle(Color.navy900)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
             }
             .padding(.vertical, 14)
             .frame(width: 104)

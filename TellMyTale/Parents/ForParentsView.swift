@@ -133,7 +133,7 @@ struct ForParentsView: View {
                 .foregroundStyle(Color.gearGray)
                 .accessibilityHidden(true)
             Text("For Parents")
-                .font(.rounded(titleSize, .heavy))
+                .font(.roundedFixed(titleSize, .heavy))  // titleSize is already a @ScaledMetric
                 .foregroundStyle(Color.navy900)
         }
         .accessibilityElement(children: .combine)

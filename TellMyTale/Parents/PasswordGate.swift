@@ -65,6 +65,7 @@ struct PasswordGate: View {
                 Text("Grown-ups only")
                     .font(.rounded(34, .heavy))
                     .foregroundStyle(Color.navy900)
+                    .multilineTextAlignment(.center)
                     .padding(.top, 18)
                     .accessibilityAddTraits(.isHeader)
 
@@ -346,7 +347,8 @@ struct PasswordGate: View {
 private struct KeypadKeyStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.rounded(30, .bold))
+            // Grows with the text size, but stays inside the 72 pt key.
+            .font(.rounded(30, .bold, maxScale: 1.5))
             .foregroundStyle(Color.navy900)
             .frame(width: 72, height: 72)
             .background(Circle().fill(configuration.isPressed ? Color.orange100 : Color.sky050))

@@ -58,30 +58,132 @@ extension Color {
 // MARK: - Type
 
 extension Font {
-    /// SF Pro Rounded, the brand's only typeface.
-    static func rounded(_ size: CGFloat, _ weight: Font.Weight) -> Font {
+    /// SF Pro Rounded at an exact size that ignores the reader's text size.
+    /// Use only for text that is part of a picture (words written on a
+    /// drawing) or for sizes that are already scaled, such as `@ScaledMetric`.
+    /// Everything else uses `BrandFont`, which follows Dynamic Type.
+    static func roundedFixed(_ size: CGFloat, _ weight: Font.Weight) -> Font {
         .system(size: size, weight: weight, design: .rounded)
+    }
+
+    /// Parent-facing text built on a system text style.
+    static func parent(_ style: Font.TextStyle, _ weight: Font.Weight) -> Font {
+        .system(style, design: .rounded, weight: weight)
+    }
+}
+
+/// A brand font (SF Pro Rounded) that grows and shrinks with the text size
+/// chosen in iOS Settings → Accessibility → Display & Text Size → Larger Text.
+///
+/// The size given is the design size at the default text size. It is scaled
+/// with `UIFontMetrics` for a matching text style, so body text and button
+/// labels grow the most and big titles a little less, as in iOS itself.
+/// Apply it with `.font(_:)`, exactly like a `Font`.
+struct BrandFont {
+    let size: CGFloat
+    let weight: Font.Weight
+    /// The iOS text style whose scaling curve this font follows.
+    let textStyle: Font.TextStyle
+    /// The most the font may grow, as a multiple of `size`. Child screens are
+    /// drawn on a fixed 1180 × 820 canvas, so very large titles are held back
+    /// a little to stay on screen. Body text and labels may grow 2.5×.
+    let maxScale: CGFloat
+
+    /// SF Pro Rounded at `size` design points, scaled with Dynamic Type.
+    static func rounded(
+        _ size: CGFloat,
+        _ weight: Font.Weight,
+        relativeTo textStyle: Font.TextStyle? = nil,
+        maxScale: CGFloat? = nil
+    ) -> BrandFont {
+        let style = textStyle ?? Self.style(for: size)
+        return BrandFont(
+            size: size,
+            weight: weight,
+            textStyle: style,
+            maxScale: maxScale ?? (size >= 34 ? 1.8 : 2.5)
+        )
     }
 
     static let appTitle = rounded(44, .bold)
     static let dialogTitle = rounded(40, .bold)
     static let tileLabel = rounded(22, .semibold)
-    static let buttonLarge = rounded(24, .bold)
-    static let buttonMedium = rounded(19, .bold)
-    static let toolLabel = rounded(15, .bold)
+    static let buttonLarge = rounded(24, .bold, relativeTo: .title3)
+    static let buttonMedium = rounded(19, .bold, relativeTo: .body)
+    /// Sketchpad tool names. Eight of them stack in the 820 pt tall tool rail,
+    /// so they grow up to 1.5× rather than 2.5×, to keep every tool on screen.
+    static let toolLabel = rounded(15, .bold, maxScale: 1.5)
     static let screenTitle = rounded(38, .heavy)  // "My Stories" top bar
     static let pageTitle = rounded(26, .heavy)    // storybook page headings
     static let meta = rounded(15, .semibold)      // counts and date ranges
 
     /// Mood tile names: semibold, bold when the tile is selected.
-    static func moodLabel(selected: Bool) -> Font {
+    static func moodLabel(selected: Bool) -> BrandFont {
         rounded(20, selected ? .bold : .semibold)
     }
 
-    /// Parent-facing text. It follows the reader's text size (Dynamic Type),
-    /// unlike the child screens, which are drawn at a fixed design size.
-    static func parent(_ style: Font.TextStyle, _ weight: Font.Weight) -> Font {
-        .system(style, design: .rounded, weight: weight)
+    /// The text style nearest to a design size, by iOS's default sizes.
+    private static func style(for size: CGFloat) -> Font.TextStyle {
+        switch size {
+        case 34...: .largeTitle
+        case 28..<34: .title
+        case 22..<28: .title2
+        case 20..<22: .title3
+        case 17..<20: .body
+        case 16..<17: .callout
+        case 15..<16: .subheadline
+        case 13..<15: .footnote
+        case 12..<13: .caption
+        default: .caption2
+        }
+    }
+
+    /// The point size for a given Dynamic Type setting.
+    func scaledSize(for typeSize: DynamicTypeSize) -> CGFloat {
+        let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(typeSize))
+        let scaled = UIFontMetrics(forTextStyle: textStyle.uiTextStyle)
+            .scaledValue(for: size, compatibleWith: traits)
+        return min(scaled, size * maxScale)
+    }
+
+    /// The font for a given Dynamic Type setting.
+    func font(for typeSize: DynamicTypeSize) -> Font {
+        .roundedFixed(scaledSize(for: typeSize), weight)
+    }
+}
+
+private struct BrandFontModifier: ViewModifier {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let brandFont: BrandFont
+
+    func body(content: Content) -> some View {
+        content.font(brandFont.font(for: typeSize))
+    }
+}
+
+extension View {
+    /// Sets a brand font that follows the reader's text size (Dynamic Type).
+    func font(_ brandFont: BrandFont) -> some View {
+        modifier(BrandFontModifier(brandFont: brandFont))
+    }
+}
+
+extension Font.TextStyle {
+    var uiTextStyle: UIFont.TextStyle {
+        switch self {
+        case .largeTitle: .largeTitle
+        case .title: .title1
+        case .title2: .title2
+        case .title3: .title3
+        case .headline: .headline
+        case .subheadline: .subheadline
+        case .body: .body
+        case .callout: .callout
+        case .footnote: .footnote
+        case .caption: .caption1
+        case .caption2: .caption2
+        @unknown default: .body
+        }
     }
 }
 

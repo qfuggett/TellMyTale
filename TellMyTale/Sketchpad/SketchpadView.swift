@@ -837,8 +837,15 @@ private struct SavedBadge: View {
             Text("Saved to My Stories")
                 .font(.buttonMedium)
                 .foregroundStyle(Color.navy900)
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
+                .minimumScaleFactor(0.6)
         }
-        .frame(width: Self.width, height: 54)
+        // Centered above the paper at this width, so it grows taller, not wider.
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .frame(width: Self.width)
+        .frame(minHeight: 54)
         .background(Capsule().fill(Color.white))
         .overlay(Capsule().strokeBorder(Color.navy900, lineWidth: 4))
         .background(Capsule().fill(Color.navy900).offset(y: 4))
@@ -859,8 +866,9 @@ private struct TextToolIcon: View {
         ZStack {
             Image(.toolTextBubble)
                 .resizable()
+            // Part of the icon's artwork, so it stays at the icon's size.
             Text("Aa")
-                .font(.rounded(12 * k, .bold))
+                .font(.roundedFixed(12 * k, .bold))
                 .foregroundStyle(Color.navy900)
                 .offset(y: -1.5 * k)
         }

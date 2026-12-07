@@ -26,7 +26,7 @@ struct StoryCard: View {
                     .font(.rounded(14, .bold))
                     .foregroundStyle(Color.navy900)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                    .minimumScaleFactor(0.5)
                 Spacer(minLength: 0)
                 HStack(spacing: 2) {
                     ForEach(story.moods, id: \.self) { mood in

@@ -64,6 +64,8 @@ struct StrokeSizePicker: View {
             Text("Size")
                 .font(.buttonMedium)
                 .foregroundStyle(Color.navy900)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
                 .padding(.trailing, 4)
                 .accessibilityHidden(true)
 
@@ -78,7 +80,10 @@ struct StrokeSizePicker: View {
             }
         }
         .padding(.horizontal, 18)
-        .frame(width: Self.width, height: 62)
+        // Lined up with the paper's right edge at this width; grows taller with the text size.
+        .padding(.vertical, 6)
+        .frame(width: Self.width)
+        .frame(minHeight: 62)
         .background(shape.fill(Color.white))
         .overlay(shape.strokeBorder(Color.navy900, lineWidth: 4))
         .background(shape.fill(Color.navy900).offset(y: 4))

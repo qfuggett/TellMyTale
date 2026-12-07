@@ -47,11 +47,13 @@ struct StoryDetailView: View {
             Text("My Stories")
                 .font(.screenTitle)
                 .foregroundStyle(Color.navy900)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
                 .accessibilityAddTraits(.isHeader)
                 .frame(width: 622, alignment: .leading)
                 .frame(maxWidth: .infinity, alignment: .trailing)
         }
-        .frame(height: 64)
+        .frame(minHeight: 64)
     }
 }
 
@@ -71,7 +73,7 @@ private struct DayPage: View {
                 .font(.pageTitle)
                 .foregroundStyle(Color.navy900)
                 .lineLimit(1)
-                .minimumScaleFactor(0.8)
+                .minimumScaleFactor(0.5)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityAddTraits(.isHeader)
 
@@ -106,7 +108,7 @@ private struct DayPage: View {
                     .font(.rounded(22, .bold))
                     .foregroundStyle(Color.navy900)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.7)
+                    .minimumScaleFactor(0.5)
             }
             // Already part of the drawing's VoiceOver name.
             .accessibilityHidden(true)

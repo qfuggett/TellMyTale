@@ -35,6 +35,8 @@ struct BrandedDrawing: Transferable {
 }
 
 /// The whole branded picture, drawn at a fixed size in design points.
+/// It's an exported image, not on-screen text, so its words use fixed sizes
+/// (`roundedFixed`) and don't change with the parent's text size.
 struct BrandedDrawingPage: View {
     let story: Story
 
@@ -130,7 +132,7 @@ struct BrandedDrawingPage: View {
             // and the App Store card.
             VStack(alignment: .center, spacing: 10) {
                 Text(story.longDay)
-                    .font(.rounded(30, .heavy))
+                    .font(.roundedFixed(30, .heavy))
                     .foregroundStyle(Color.navy900)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
@@ -141,7 +143,7 @@ struct BrandedDrawingPage: View {
                             .frame(width: 40, height: 40)
                     }
                     Text("Felt \(story.moodNames)")
-                        .font(.rounded(22, .bold))
+                        .font(.roundedFixed(22, .bold))
                         .foregroundStyle(Color.navy900)
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
@@ -162,12 +164,12 @@ private struct MadeWithBanner: View {
 
         VStack(spacing: 0) {
             Text("made with")
-                .font(.rounded(20, .bold))
+                .font(.roundedFixed(20, .bold))
                 .foregroundStyle(Color.navy900)
             HStack(spacing: 12) {
                 star
                 Text("Tell My Tale")
-                    .font(.rounded(38, .bold))
+                    .font(.roundedFixed(38, .bold))
                     .tracking(0.5)
                     .foregroundStyle(Color.navy900)
                 star
@@ -205,10 +207,10 @@ private struct AppStoreCard: View {
 
             VStack(alignment: .leading, spacing: 0) {
                 Text("Available on the")
-                    .font(.rounded(19, .bold))
+                    .font(.roundedFixed(19, .bold))
                     .foregroundStyle(Color.inkMuted)
                 Text("App Store")
-                    .font(.rounded(34, .heavy))
+                    .font(.roundedFixed(34, .heavy))
                     .foregroundStyle(Color.navy900)
             }
             .fixedSize()

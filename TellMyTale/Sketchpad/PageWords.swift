@@ -105,7 +105,7 @@ struct PageWords: View {
     var body: some View {
         WrapWidth(width: TextItem.maxWidth * scale) {
             Text(item.text)
-                .font(.rounded(item.fontSize * scale, .bold))
+                .font(.roundedFixed(item.fontSize * scale, .bold))
                 .foregroundStyle(Color(item.color))
                 .multilineTextAlignment(.center)
         }
@@ -240,7 +240,7 @@ struct TextEntryPopup: View {
                 HStack(spacing: 14) {
                     // Shows the words in the color and size they'll have.
                     TextField("Type here", text: $text)
-                        .font(.rounded(fieldFontSize, .bold))
+                        .font(.rounded(fieldFontSize, .bold, maxScale: 1.6))
                         .foregroundColor(Color(color))
                         .lightInkOutline(isLight: color.isNearWhite)
                         .tint(Color.navy900)
@@ -248,7 +248,8 @@ struct TextEntryPopup: View {
                         .submitLabel(.done)
                         .onSubmit(finish)
                         .padding(.horizontal, 20)
-                        .frame(height: 72)
+                        .padding(.vertical, 8)
+                        .frame(minHeight: 72)
                         .background(field.fill(Color.white))
                         .overlay(field.strokeBorder(Color.navy900, lineWidth: 4))
                         .animation(.easeOut(duration: 0.12), value: size)
@@ -360,8 +361,9 @@ private struct WordSizeButton: View {
         let shape = RoundedRectangle(cornerRadius: 22)
 
         Button(action: action) {
+            // A size swatch: it matches the words on the page, so it stays fixed.
             Text("Aa")
-                .font(.rounded(option.sampleSize, .heavy))
+                .font(.roundedFixed(option.sampleSize, .heavy))
                 .foregroundStyle(Color(color))
                 .lightInkOutline(isLight: color.isNearWhite)
                 .frame(width: 90, height: 102)

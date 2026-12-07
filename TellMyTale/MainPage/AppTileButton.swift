@@ -73,9 +73,14 @@ private struct AppTileButtonStyle: ButtonStyle {
             configuration.label
                 .font(.tileLabel)
                 .foregroundStyle(.white)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                .frame(width: pillSize.width, height: pillSize.height)
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
+                .minimumScaleFactor(0.6)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 6)
+                .frame(width: pillSize.width)
+                .frame(minHeight: pillSize.height)
+                .fixedSize(horizontal: false, vertical: true)
                 .background(pillShape.fill(Color.navy900))
                 .background(pillShape.fill(Color.navy950).offset(y: pressed ? 2 : 4))
         }
