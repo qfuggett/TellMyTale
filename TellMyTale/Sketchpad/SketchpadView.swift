@@ -617,6 +617,7 @@ struct SketchpadView: View {
         let paper = Self.paperFrame
 
         return ZStack(alignment: .topLeading) {
+            // Navy coils, or silver in Dark Mode so they show on the navy desk.
             // The spiral art has 14 coils for a 776-tall page; 13 fit this one.
             // Nudged down 10 pt so the 14th is fully clipped and the rest sit
             // roughly centered on the paper's edge.

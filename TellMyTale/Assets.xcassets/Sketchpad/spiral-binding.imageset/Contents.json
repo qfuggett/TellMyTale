@@ -3,6 +3,16 @@
     {
       "filename": "spiral-binding.svg",
       "idiom": "universal"
+    },
+    {
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "filename": "spiral-binding-dark.svg",
+      "idiom": "universal"
     }
   ],
   "info": {

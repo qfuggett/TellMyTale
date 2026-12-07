@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 70 776" width="70" height="776">
+    <g fill="#9FCDE8">
+      <circle cx="54" cy="36" r="5"></circle><circle cx="54" cy="88" r="5"></circle><circle cx="54" cy="140" r="5"></circle><circle cx="54" cy="192" r="5"></circle><circle cx="54" cy="244" r="5"></circle><circle cx="54" cy="296" r="5"></circle><circle cx="54" cy="348" r="5"></circle><circle cx="54" cy="400" r="5"></circle><circle cx="54" cy="452" r="5"></circle><circle cx="54" cy="504" r="5"></circle><circle cx="54" cy="556" r="5"></circle><circle cx="54" cy="608" r="5"></circle><circle cx="54" cy="660" r="5"></circle><circle cx="54" cy="712" r="5"></circle>
+    </g>
+    <!-- Dark Mode: silver coils. A steel edge (#6E7887, 4.1:1 on the paper) under a
+         silver center (#D3DAE4, 8.4:1 on the navy desk), so they show on both. -->
+    <g fill="none" stroke="#6E7887" stroke-width="8.5" stroke-linecap="round">
+      <path d="M54 36 C40 24, 8 26, 8 36 C8 46, 36 48, 44 42"></path>
+      <path d="M54 88 C40 76, 8 78, 8 88 C8 98, 36 100, 44 94"></path>
+      <path d="M54 140 C40 128, 8 130, 8 140 C8 150, 36 152, 44 146"></path>
+      <path d="M54 192 C40 180, 8 182, 8 192 C8 202, 36 204, 44 198"></path>
+      <path d="M54 244 C40 232, 8 234, 8 244 C8 254, 36 256, 44 250"></path>
+      <path d="M54 296 C40 284, 8 286, 8 296 C8 306, 36 308, 44 302"></path>
+      <path d="M54 348 C40 336, 8 338, 8 348 C8 358, 36 360, 44 354"></path>
+      <path d="M54 400 C40 388, 8 390, 8 400 C8 410, 36 412, 44 406"></path>
+      <path d="M54 452 C40 440, 8 442, 8 452 C8 462, 36 464, 44 458"></path>
+      <path d="M54 504 C40 492, 8 494, 8 504 C8 514, 36 516, 44 510"></path>
+      <path d="M54 556 C40 544, 8 546, 8 556 C8 566, 36 568, 44 562"></path>
+      <path d="M54 608 C40 596, 8 598, 8 608 C8 618, 36 620, 44 614"></path>
+      <path d="M54 660 C40 648, 8 650, 8 660 C8 670, 36 672, 44 666"></path>
+      <path d="M54 712 C40 700, 8 702, 8 712 C8 722, 36 724, 44 718"></path>
+    </g>
+    <g fill="none" stroke="#D3DAE4" stroke-width="4.5" stroke-linecap="round">
+      <path d="M54 36 C40 24, 8 26, 8 36 C8 46, 36 48, 44 42"></path>
+      <path d="M54 88 C40 76, 8 78, 8 88 C8 98, 36 100, 44 94"></path>
+      <path d="M54 140 C40 128, 8 130, 8 140 C8 150, 36 152, 44 146"></path>
+      <path d="M54 192 C40 180, 8 182, 8 192 C8 202, 36 204, 44 198"></path>
+      <path d="M54 244 C40 232, 8 234, 8 244 C8 254, 36 256, 44 250"></path>
+      <path d="M54 296 C40 284, 8 286, 8 296 C8 306, 36 308, 44 302"></path>
+      <path d="M54 348 C40 336, 8 338, 8 348 C8 358, 36 360, 44 354"></path>
+      <path d="M54 400 C40 388, 8 390, 8 400 C8 410, 36 412, 44 406"></path>
+      <path d="M54 452 C40 440, 8 442, 8 452 C8 462, 36 464, 44 458"></path>
+      <path d="M54 504 C40 492, 8 494, 8 504 C8 514, 36 516, 44 510"></path>
+      <path d="M54 556 C40 544, 8 546, 8 556 C8 566, 36 568, 44 562"></path>
+      <path d="M54 608 C40 596, 8 598, 8 608 C8 618, 36 620, 44 614"></path>
+      <path d="M54 660 C40 648, 8 650, 8 660 C8 670, 36 672, 44 666"></path>
+      <path d="M54 712 C40 700, 8 702, 8 712 C8 722, 36 724, 44 718"></path>
+    </g>
+  </svg>
