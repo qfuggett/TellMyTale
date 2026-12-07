@@ -16,7 +16,7 @@ struct MainPageView: View {
 
     var body: some View {
         DesignScreen { scale in
-            DottedBackground(fill: .sky050, dot: .sky100, spacing: 28, diameter: 1.6, scale: scale)
+            DottedBackground(fill: .screenBackground, dot: .screenDot, spacing: 28, diameter: 1.6, scale: scale)
         } content: { scale in
             ZStack(alignment: .topLeading) {
                 doodles
@@ -75,7 +75,8 @@ struct MainPageView: View {
     }
 }
 
-/// "✦ Tell My Tale ✦" on an orange banner with a hard navy shadow.
+/// "✦ Tell My Tale ✦" on an orange banner with a hard navy shadow. In Dark
+/// Mode the banner stays orange and its shadow turns light blue.
 private struct TitleBanner: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 30, style: .continuous)
@@ -93,7 +94,7 @@ private struct TitleBanner: View {
         .frame(minWidth: 440, minHeight: 96)
         .background(shape.fill(Color.orange500))
         .overlay(shape.strokeBorder(Color.navy900, lineWidth: 4))
-        .background(shape.fill(Color.navy900).offset(y: 7))
+        .background(shape.fill(Color.logoShadow).offset(y: 7))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Tell My Tale")
         .accessibilityAddTraits(.isHeader)
@@ -108,4 +109,9 @@ private struct TitleBanner: View {
 
 #Preview(traits: .landscapeLeft) {
     MainPageView()
+}
+
+#Preview("Dark Mode", traits: .landscapeLeft) {
+    MainPageView()
+        .preferredColorScheme(.dark)
 }

@@ -70,20 +70,20 @@ struct SetupGuideSheet: View {
                 VStack(alignment: .leading, spacing: 22) {
                     Text(guide.intro)
                         .font(.parent(.body, .medium))
-                        .foregroundStyle(Color.inkMuted)
+                        .foregroundStyle(Color.inkSecondary)
 
                     ForEach(Array(guide.steps.enumerated()), id: \.offset) { number, step in
                         HStack(alignment: .firstTextBaseline, spacing: 14) {
                             Text("\(number + 1)")
                                 .font(.parent(.headline, .heavy))
-                                .foregroundStyle(Color.navy900)
+                                .foregroundStyle(Color.ink)
                                 .frame(width: 34, height: 34)
-                                .background(Circle().fill(Color.orange100))
-                                .overlay(Circle().strokeBorder(Color.navy900, lineWidth: 2))
+                                .background(Circle().fill(Color.selectedFill))
+                                .overlay(Circle().strokeBorder(Color.outline, lineWidth: 2))
                                 .accessibilityHidden(true)
                             Text(step)
                                 .font(.parent(.body, .semibold))
-                                .foregroundStyle(Color.navy900)
+                                .foregroundStyle(Color.ink)
                         }
                         .accessibilityElement(children: .combine)
                         .accessibilityLabel("Step \(number + 1): \(step)")
@@ -91,12 +91,12 @@ struct SetupGuideSheet: View {
 
                     Text(guide.footnote)
                         .font(.parent(.callout, .medium))
-                        .foregroundStyle(Color.inkMuted)
+                        .foregroundStyle(Color.inkSecondary)
                 }
                 .padding(28)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .background(Color.white)
+            .background(Color.sheetBackground)
             .navigationTitle(guide.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

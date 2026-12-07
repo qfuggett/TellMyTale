@@ -3,7 +3,9 @@
 //  TellMyTale
 //
 //  The drawing screen: a spiral-bound sheet of paper on a sky-blue desk,
-//  with the tool rail on the right. Layout follows Screen specs → 2. Sketchpad,
+//  with the tool rail on the right. In Dark Mode the desk turns navy and the
+//  tools change with it; the paper and coloring page stay as they are.
+//  Layout follows Screen specs → 2. Sketchpad,
 //  with a Main button added above the paper (the paper is shorter to fit it).
 //  The Coloring Book uses it too, with a coloring page on the paper.
 //
@@ -84,7 +86,7 @@ struct SketchpadView: View {
 
     var body: some View {
         DesignScreen { scale in
-            DottedBackground(fill: .skyDesk, dot: .skyDeskDot, spacing: 30, diameter: 2, scale: scale)
+            DottedBackground(fill: .deskBackground, dot: .deskDot, spacing: 30, diameter: 2, scale: scale)
         } content: { scale in
             ZStack {
                 ZStack(alignment: .topLeading) {
@@ -551,7 +553,7 @@ struct SketchpadView: View {
             .fill(Color.paper)
             .overlay(shape.strokeBorder(Color.navy900, lineWidth: Self.paperBorder))
             .frame(width: Self.paperFrame.width, height: Self.paperFrame.height)
-            .background(shape.fill(Color.navy900.opacity(0.22)).offset(x: 8, y: 10))
+            .background(shape.fill(Color.paperShadow).offset(x: 8, y: 10))
             .accessibilityHidden(true)
     }
 
@@ -584,6 +586,8 @@ struct SketchpadView: View {
             .frame(width: inner.width * scale, height: inner.height * scale, alignment: .topLeading)
             .clipShape(innerShape)
             .offset(x: inner.minX * scale, y: inner.minY * scale)
+            // The page looks the same in Light and Dark Mode.
+            .environment(\.colorScheme, .light)
     }
 
     private var pencilKitTool: any PKTool {
@@ -836,7 +840,7 @@ private struct SavedBadge: View {
                 .foregroundStyle(Color.orange500)
             Text("Saved to My Stories")
                 .font(.buttonMedium)
-                .foregroundStyle(Color.navy900)
+                .foregroundStyle(Color.ink)
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
                 .minimumScaleFactor(0.6)
@@ -846,9 +850,9 @@ private struct SavedBadge: View {
         .padding(.vertical, 8)
         .frame(width: Self.width)
         .frame(minHeight: 54)
-        .background(Capsule().fill(Color.white))
-        .overlay(Capsule().strokeBorder(Color.navy900, lineWidth: 4))
-        .background(Capsule().fill(Color.navy900).offset(y: 4))
+        .background(Capsule().fill(Color.surface))
+        .overlay(Capsule().strokeBorder(Color.outline, lineWidth: 4))
+        .background(Capsule().fill(Color.stickerShadow).offset(y: 4))
         .accessibilityHidden(true)
         .allowsHitTesting(false)
     }
@@ -869,7 +873,7 @@ private struct TextToolIcon: View {
             // Part of the icon's artwork, so it stays at the icon's size.
             Text("Aa")
                 .font(.roundedFixed(12 * k, .bold))
-                .foregroundStyle(Color.navy900)
+                .foregroundStyle(Color.ink)
                 .offset(y: -1.5 * k)
         }
         .frame(width: size, height: size)
@@ -926,7 +930,7 @@ struct BrushColorWheel: View {
                 HStack(spacing: 16) {
                     Text(title)
                         .font(.dialogTitle)
-                        .foregroundStyle(Color.navy900)
+                        .foregroundStyle(Color.ink)
                         .frame(maxWidth: .infinity)
                         .accessibilityAddTraits(.isHeader)
 
@@ -945,7 +949,8 @@ struct BrushColorWheel: View {
     }
 }
 
-/// One round color in the popup. The current color has an orange ring.
+/// One round color in the popup. The current color has an orange ring. The
+/// edge is navy (sky blue in Dark Mode), so white and navy both show.
 private struct CrayonButton: View {
     let crayon: BrushColorWheel.Crayon
     let isSelected: Bool
@@ -955,7 +960,7 @@ private struct CrayonButton: View {
         Button(action: action) {
             Circle()
                 .fill(crayon.color)
-                .overlay(Circle().strokeBorder(Color.navy900, lineWidth: 3))
+                .overlay(Circle().strokeBorder(Color.outline, lineWidth: 3))
                 .frame(width: 60, height: 60)
                 .frame(width: 72, height: 72)
                 .overlay {
@@ -976,4 +981,12 @@ private struct CrayonButton: View {
         .environment(StoriesManager())
         .environment(ParentSettings())
         .environment(DrawingTimeKeeper())
+}
+
+#Preview("Dark Mode", traits: .landscapeLeft) {
+    SketchpadView()
+        .environment(StoriesManager())
+        .environment(ParentSettings())
+        .environment(DrawingTimeKeeper())
+        .preferredColorScheme(.dark)
 }

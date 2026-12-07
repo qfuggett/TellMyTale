@@ -38,6 +38,9 @@ struct DrawingCanvas: UIViewRepresentable {
         canvasView.drawingPolicy = .anyInput   // kids draw with a finger, not just Apple Pencil
         canvasView.backgroundColor = .clear    // the paper underneath shows through
         canvasView.isOpaque = false
+        // PencilKit flips dark ink to light in Dark Mode. The paper stays
+        // light in both modes, so the ink must stay the color it was drawn in.
+        canvasView.overrideUserInterfaceStyle = .light
         canvasView.isScrollEnabled = false
         canvasView.bouncesZoom = false
         canvasView.showsVerticalScrollIndicator = false

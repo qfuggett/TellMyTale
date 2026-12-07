@@ -3,6 +3,16 @@
     {
       "filename": "tool-shapes.svg",
       "idiom": "universal"
+    },
+    {
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "filename": "tool-shapes-dark.svg",
+      "idiom": "universal"
     }
   ],
   "info": {

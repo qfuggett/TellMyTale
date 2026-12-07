@@ -44,7 +44,7 @@ struct ShareDrawingsSheet: View {
                 VStack(alignment: .leading, spacing: 20) {
                     Text("Tap the drawings you want to share. Each one is saved as a sketchbook page with the Tell My Tale banner and an App Store badge.")
                         .font(.parent(.body, .medium))
-                        .foregroundStyle(Color.inkMuted)
+                        .foregroundStyle(Color.inkSecondary)
 
                     LazyVGrid(columns: columns, spacing: 20) {
                         ForEach(drawings) { story in
@@ -56,7 +56,7 @@ struct ShareDrawingsSheet: View {
                 }
                 .padding(28)
             }
-            .background(Color.sky050)
+            .background(Color.screenBackground)
             .safeAreaInset(edge: .bottom) { shareBar }
             .navigationTitle("Share the storybook")
             .navigationBarTitleDisplayMode(.inline)
@@ -142,18 +142,18 @@ private struct DrawingChoice: View {
                 StoryPicture(story: story, height: 150, cornerRadius: 8)
                 Text(story.shortDay)
                     .font(.parent(.subheadline, .bold))
-                    .foregroundStyle(Color.navy900)
+                    .foregroundStyle(Color.ink)
                     .lineLimit(1)
             }
             .padding(10)
-            .background(shape.fill(isSelected ? Color.orange100 : Color.white))
-            .overlay(shape.strokeBorder(isSelected ? Color.orange500 : Color.navy900.opacity(0.25),
+            .background(shape.fill(isSelected ? Color.selectedFill : Color.surface))
+            .overlay(shape.strokeBorder(isSelected ? Color.orange500 : Color.outline.opacity(0.3),
                                         lineWidth: isSelected ? 4 : 2))
             .overlay(alignment: .topTrailing) {
                 Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
                     .font(.system(size: 30, weight: .bold))
-                    .foregroundStyle(isSelected ? Color.orange500 : Color.navy900.opacity(0.4))
-                    .background(Circle().fill(Color.white).padding(3))
+                    .foregroundStyle(isSelected ? Color.orange500 : Color.inkSecondary)
+                    .background(Circle().fill(Color.surface).padding(3))
                     .padding(16)
             }
             .contentShape(shape)

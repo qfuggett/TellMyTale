@@ -3,6 +3,16 @@
     {
       "filename": "undo.svg",
       "idiom": "universal"
+    },
+    {
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "filename": "undo-dark.svg",
+      "idiom": "universal"
     }
   ],
   "info": {

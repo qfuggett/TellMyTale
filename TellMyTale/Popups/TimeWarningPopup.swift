@@ -23,19 +23,19 @@ struct TimeWarningPopup: View {
             VStack(spacing: 22) {
                 Image(systemName: "timer")
                     .font(.system(size: 40, weight: .bold))
-                    .foregroundStyle(Color.navy900)
+                    .foregroundStyle(Color.ink)
                     .frame(width: 84, height: 84)
-                    .background(Circle().fill(Color.sky050))
+                    .background(Circle().fill(Color.surfaceSoft))
                     .accessibilityHidden(true)
 
                 Text(minutesLeft == 1 ? "1 more minute!" : "\(minutesLeft) more minutes!")
                     .font(.dialogTitle)
-                    .foregroundStyle(Color.navy900)
+                    .foregroundStyle(Color.ink)
                     .accessibilityAddTraits(.isHeader)
 
                 Text("Time to finish your drawing.")
                     .font(.rounded(22, .semibold))
-                    .foregroundStyle(Color.inkMuted)
+                    .foregroundStyle(Color.inkSecondary)
 
                 PrimaryButton(title: "Okay!", action: onDismiss)
             }
@@ -47,5 +47,5 @@ struct TimeWarningPopup: View {
     DesignScaleReader { scale in
         TimeWarningPopup(minutesLeft: 2, scale: scale, onDismiss: {})
     }
-    .background(Color.skyDesk)
+    .background(Color.deskBackground)
 }

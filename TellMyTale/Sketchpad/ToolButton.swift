@@ -9,9 +9,9 @@
 import SwiftUI
 
 enum ToolButtonLook {
-    /// White fill, 4 pt navy border.
+    /// White fill, 4 pt navy border (navy fill, sky-blue border in Dark Mode).
     case plain
-    /// Orange-100 fill, 5 pt orange ring, scaled up 6%.
+    /// Orange-100 fill (deep amber in Dark Mode), 5 pt orange ring, scaled up 6%.
     case selected
     /// Always-orange action button (Save).
     case action
@@ -68,14 +68,14 @@ private struct ToolButtonStyle: ButtonStyle {
                 .background(shape.fill(fill))
                 .overlay(shape.strokeBorder(border, lineWidth: borderWidth))
                 .offset(y: pressed ? shadowDepth - 1 : 0)
-                .background(shape.fill(Color.navy900).offset(y: shadowDepth))
+                .background(shape.fill(Color.stickerShadow).offset(y: shadowDepth))
                 .rotationEffect(.degrees(tilt))
                 .scaleEffect(look == .selected ? 1.06 : 1)
 
             if let title {
                 Text(title)
                     .font(.toolLabel)
-                    .foregroundStyle(Color.navy900)
+                    .foregroundStyle(Color.ink)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
                     .fixedSize(horizontal: false, vertical: true)
@@ -89,15 +89,20 @@ private struct ToolButtonStyle: ButtonStyle {
 
     private var fill: Color {
         switch look {
-        case .plain: .white
-        case .selected: .orange100
+        case .plain: .surface
+        case .selected: .selectedFill
         case .action: .orange500
         case .moods: .sky300
         }
     }
 
     private var border: Color {
-        look == .selected ? .orange500 : .navy900
+        switch look {
+        case .plain: .outline
+        case .selected: .orange500
+        // Orange Save and sky-blue Moods keep their navy edge in both modes.
+        case .action, .moods: .navy900
+        }
     }
 
     private var borderWidth: CGFloat {

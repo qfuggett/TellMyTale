@@ -362,7 +362,7 @@ struct ShapePicker: View {
                 HStack(spacing: 16) {
                     Text("Pick a shape")
                         .font(.dialogTitle)
-                        .foregroundStyle(Color.navy900)
+                        .foregroundStyle(Color.ink)
                         .frame(maxWidth: .infinity)
                         .accessibilityAddTraits(.isHeader)
 
@@ -392,18 +392,18 @@ private struct ShapeTile: View {
         Button(action: action) {
             VStack(spacing: 8) {
                 PageShapeOutline(kind: kind, inset: 2)
-                    .stroke(Color.navy900, style: StrokeStyle(lineWidth: 4, lineJoin: .round))
+                    .stroke(Color.ink, style: StrokeStyle(lineWidth: 4, lineJoin: .round))
                     .frame(width: start.width * k, height: start.height * k)
                     .frame(width: 58, height: 58)
                 Text(kind.name)
                     .font(.rounded(16, .bold))
-                    .foregroundStyle(Color.navy900)
+                    .foregroundStyle(Color.ink)
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
             }
             .padding(.vertical, 14)
             .frame(width: 104)
-            .background(tile.fill(Color.sky050))
+            .background(tile.fill(Color.surfaceSoft))
             .contentShape(tile)
         }
         .buttonStyle(PressFadeStyle())
@@ -413,7 +413,7 @@ private struct ShapeTile: View {
 
 #Preview(traits: .landscapeLeft) {
     DesignScreen { scale in
-        DottedBackground(fill: .skyDesk, dot: .skyDeskDot, spacing: 30, diameter: 2, scale: scale)
+        DottedBackground(fill: .deskBackground, dot: .deskDot, spacing: 30, diameter: 2, scale: scale)
     } content: { scale in
         ShapePicker(scale: scale, onClose: {}, onPick: { _ in })
     }

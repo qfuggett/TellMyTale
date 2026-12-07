@@ -47,7 +47,7 @@ struct ForParentsView: View {
             }
         }
         .background {
-            DottedBackground(fill: .sky050, dot: .sky100, spacing: 28, diameter: 1.6, scale: 1)
+            DottedBackground(fill: .screenBackground, dot: .screenDot, spacing: 28, diameter: 1.6, scale: 1)
                 .ignoresSafeArea()
         }
         .statusBarHidden()
@@ -130,11 +130,11 @@ struct ForParentsView: View {
         HStack(spacing: 12) {
             Image(systemName: "gearshape.fill")
                 .font(.system(size: titleSize * 0.84, weight: .semibold))
-                .foregroundStyle(Color.gearGray)
+                .foregroundStyle(Color.gear)
                 .accessibilityHidden(true)
             Text("For Parents")
                 .font(.roundedFixed(titleSize, .heavy))  // titleSize is already a @ScaledMetric
-                .foregroundStyle(Color.navy900)
+                .foregroundStyle(Color.ink)
         }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
@@ -144,11 +144,11 @@ struct ForParentsView: View {
     private var lockReminder: some View {
         Label("Locks again when you tap Done", systemImage: "lock.fill")
             .font(.parent(.subheadline, .bold))
-            .foregroundStyle(Color.inkMuted)
+            .foregroundStyle(Color.inkSecondary)
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
-            .background(Capsule().fill(Color.white))
-            .overlay(Capsule().strokeBorder(Color.sky100, lineWidth: 2))
+            .background(Capsule().fill(Color.surface))
+            .overlay(Capsule().strokeBorder(Color.divider, lineWidth: 2))
     }
 
     // MARK: - Columns
@@ -283,7 +283,7 @@ struct ForParentsView: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text("More settings")
                     .font(.parent(.title2, .heavy))
-                    .foregroundStyle(Color.navy900)
+                    .foregroundStyle(Color.ink)
                     .accessibilityAddTraits(.isHeader)
                     .padding(.bottom, 6)
 
@@ -356,7 +356,7 @@ struct ForParentsView: View {
         HStack(alignment: .center, spacing: 12) {
             Text(text)
                 .font(.parent(.title2, .heavy))
-                .foregroundStyle(Color.navy900)
+                .foregroundStyle(Color.ink)
             Spacer(minLength: 0)
             BrandSwitch(isOn: isOn)
         }
@@ -365,13 +365,13 @@ struct ForParentsView: View {
     private func cardText(_ text: String) -> some View {
         Text(text)
             .font(.parent(.callout, .medium))
-            .foregroundStyle(Color.inkMuted)
+            .foregroundStyle(Color.inkSecondary)
     }
 
     private func statusText(_ text: String) -> some View {
         Text(text)
             .font(.parent(.subheadline, .bold))
-            .foregroundStyle(Color.navy900)
+            .foregroundStyle(Color.ink)
     }
 
     // MARK: - Actions
@@ -413,7 +413,7 @@ private struct CustomTimePicker: View {
         VStack(spacing: 8) {
             Text("Daily time limit")
                 .font(.parent(.headline, .bold))
-                .foregroundStyle(Color.navy900)
+                .foregroundStyle(Color.ink)
             Picker("Daily time limit", selection: $minutes) {
                 ForEach(Array(stride(from: 5, through: 180, by: 5)), id: \.self) { value in
                     Text(ForParentsView.spokenMinutes(value)).tag(value)
@@ -434,4 +434,11 @@ private struct CustomTimePicker: View {
     ForParentsView()
         .environment(ParentSettings())
         .environment(StoriesManager())
+}
+
+#Preview("Dark Mode", traits: .landscapeLeft) {
+    ForParentsView()
+        .environment(ParentSettings())
+        .environment(StoriesManager())
+        .preferredColorScheme(.dark)
 }

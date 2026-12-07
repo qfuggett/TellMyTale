@@ -3,7 +3,8 @@
 //  TellMyTale
 //
 //  The big square button on the Main Page: an illustrated tile with a navy
-//  name pill underneath. The whole stack is one button.
+//  name pill underneath (sky blue with navy words in Dark Mode). The whole
+//  stack is one button.
 //
 
 import SwiftUI
@@ -67,12 +68,12 @@ private struct AppTileButtonStyle: ButtonStyle {
                             .padding(tileSize.width * 0.07)
                     }
                 }
-                .shadow(color: Color.navy900.opacity(0.25), radius: 12, x: 0, y: 12)
+                .shadow(color: Color.tileShadow, radius: 12, x: 0, y: 12)
 
             // Name pill
             configuration.label
                 .font(.tileLabel)
-                .foregroundStyle(.white)
+                .foregroundStyle(Color.namePillText)
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
                 .minimumScaleFactor(0.6)
@@ -81,7 +82,7 @@ private struct AppTileButtonStyle: ButtonStyle {
                 .frame(width: pillSize.width)
                 .frame(minHeight: pillSize.height)
                 .fixedSize(horizontal: false, vertical: true)
-                .background(pillShape.fill(Color.navy900))
+                .background(pillShape.fill(Color.namePill))
                 .background(pillShape.fill(Color.navy950).offset(y: pressed ? 2 : 4))
         }
         .frame(width: 190)

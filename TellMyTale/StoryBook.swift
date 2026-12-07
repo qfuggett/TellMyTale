@@ -4,7 +4,8 @@
 //
 //  The open book shared by the My Stories screens (brand guide §5 and §6):
 //  a navy cover holding two cream pages with a spine between them, plus the
-//  pieces drawn on its pages.
+//  pieces drawn on its pages. Like the Sketchpad paper, the book looks the
+//  same in Dark Mode; only a sky-blue rim is added so it stands off the desk.
 //
 
 import SwiftUI
@@ -34,8 +35,12 @@ struct StoryBook<Left: View, Right: View>: View {
                 .overlay(edge.strokeBorder(Color.navy900, lineWidth: 3))
                 .padding(EdgeInsets(top: 14, leading: 10, bottom: -6, trailing: 10))
         }
+        // The pages, cards and buttons in the book keep their light colors.
+        .environment(\.colorScheme, .light)
+        // Dark Mode only: a sky-blue rim, so the navy cover shows on the navy desk.
+        .overlay(cover.strokeBorder(Color.bookRim, lineWidth: 3))
         // The cover's flat shadow, `0 10px 0 rgba(31,58,104,0.25)`.
-        .background(cover.fill(Color.navy900.opacity(0.25)).offset(y: 10))
+        .background(cover.fill(Color.bookShadow).offset(y: 10))
     }
 }
 
@@ -91,7 +96,8 @@ struct Tape: View {
 }
 
 /// The 54 pt round arrow buttons: Previous / Earlier day (white, pointing
-/// left) and Next / Later day (orange, pointing right).
+/// left) and Next / Later day (orange, pointing right). Outside the book,
+/// the white one turns navy with a sky-blue edge in Dark Mode.
 struct RoundArrowButton: View {
     enum Direction { case back, forward }
 
@@ -105,13 +111,13 @@ struct RoundArrowButton: View {
                 .resizable()
                 .frame(width: 24, height: 24)
         }
-        .buttonStyle(RoundArrowStyle(fill: direction == .back ? .white : .orange500))
+        .buttonStyle(RoundArrowStyle(isOrange: direction == .forward))
         .accessibilityLabel(label)
     }
 }
 
 private struct RoundArrowStyle: ButtonStyle {
-    var fill: Color
+    var isOrange: Bool
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
@@ -120,10 +126,11 @@ private struct RoundArrowStyle: ButtonStyle {
 
         configuration.label
             .frame(width: 54, height: 54)
-            .background(Circle().fill(fill))
-            .overlay(Circle().strokeBorder(Color.navy900, lineWidth: 4))
+            .background(Circle().fill(isOrange ? Color.orange500 : Color.surface))
+            // The orange one keeps its navy edge, which its navy arrow matches.
+            .overlay(Circle().strokeBorder(isOrange ? Color.navy900 : Color.outline, lineWidth: 4))
             .offset(y: pressed ? 3 : 0)
-            .background(Circle().fill(Color.navy900).offset(y: 4))
+            .background(Circle().fill(Color.stickerShadow).offset(y: 4))
             .contentShape(Circle())
             // Fade as one piece, so the navy shadow doesn't show through.
             .compositingGroup()

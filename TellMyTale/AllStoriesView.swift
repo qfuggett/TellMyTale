@@ -50,7 +50,7 @@ struct AllStoriesView: View {
         let right = Array(onSpread.dropFirst(Self.perLeftPage))
 
         return DesignScreen { scale in
-            DottedBackground(fill: .skyDesk, dot: .skyDeskDot, spacing: 30, diameter: 2, scale: scale)
+            DottedBackground(fill: .deskBackground, dot: .deskDot, spacing: 30, diameter: 2, scale: scale)
         } content: { scale in
             VStack(spacing: 14) {
                 header(spread: shown, of: spreadCount)
@@ -94,7 +94,7 @@ struct AllStoriesView: View {
                     .accessibilityHidden(true)
                 Text("My Stories")
                     .font(.screenTitle)
-                    .foregroundStyle(Color.navy900)
+                    .foregroundStyle(Color.ink)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
                     .accessibilityAddTraits(.isHeader)
@@ -110,7 +110,7 @@ struct AllStoriesView: View {
                     .disabled(spread == 0)
                     Text("Page \(spread + 1) of \(spreadCount)")
                         .font(.rounded(18, .bold))
-                        .foregroundStyle(Color.navy900)
+                        .foregroundStyle(Color.ink)
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
                         .frame(minWidth: 96)
@@ -137,7 +137,7 @@ struct AllStoriesView: View {
             Spacer(minLength: 0)
             Text("\(number)")
                 .font(.rounded(14, .semibold))
-                .foregroundStyle(Color.inkSubtle)
+                .foregroundStyle(Color.inkMuted)
                 .accessibilityHidden(true)
         }
         .padding(EdgeInsets(top: 20, leading: 24, bottom: 14, trailing: 24))

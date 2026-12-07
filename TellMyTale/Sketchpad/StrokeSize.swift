@@ -47,7 +47,8 @@ enum StrokeSize: CaseIterable {
 }
 
 /// A white pill with "Size" and three dots, small to big. The tool's color
-/// fills the dots; the eraser's dots are white with a navy edge.
+/// fills the dots; the eraser's dots are white with a navy edge. In Dark Mode
+/// the pill is navy and the edges sky blue.
 struct StrokeSizePicker: View {
     static let width: CGFloat = 270
 
@@ -63,7 +64,7 @@ struct StrokeSizePicker: View {
         HStack(spacing: 6) {
             Text("Size")
                 .font(.buttonMedium)
-                .foregroundStyle(Color.navy900)
+                .foregroundStyle(Color.ink)
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
                 .padding(.trailing, 4)
@@ -84,9 +85,9 @@ struct StrokeSizePicker: View {
         .padding(.vertical, 6)
         .frame(width: Self.width)
         .frame(minHeight: 62)
-        .background(shape.fill(Color.white))
-        .overlay(shape.strokeBorder(Color.navy900, lineWidth: 4))
-        .background(shape.fill(Color.navy900).offset(y: 4))
+        .background(shape.fill(Color.surface))
+        .overlay(shape.strokeBorder(Color.outline, lineWidth: 4))
+        .background(shape.fill(Color.stickerShadow).offset(y: 4))
         .accessibilityElement(children: .contain)
         .accessibilityLabel("\(toolName) size")
     }
@@ -102,12 +103,12 @@ private struct SizeDot: View {
         Button(action: action) {
             Circle()
                 .fill(color ?? .white)
-                .overlay(Circle().strokeBorder(Color.navy900, lineWidth: color == nil ? 2.5 : 2))
+                .overlay(Circle().strokeBorder(Color.outline, lineWidth: color == nil ? 2.5 : 2))
                 .frame(width: option.dotSize, height: option.dotSize)
                 .frame(width: 50, height: 50)
                 .background {
                     if isSelected {
-                        Circle().fill(Color.orange100)
+                        Circle().fill(Color.selectedFill)
                     }
                 }
                 .overlay {
@@ -124,7 +125,8 @@ private struct SizeDot: View {
     }
 }
 
-/// The Pencil tool's icon: a navy pencil with a dot of the color it draws.
+/// The Pencil tool's icon: a navy pencil (pale sky in Dark Mode) with a dot
+/// of the color it draws.
 struct PencilToolIcon: View {
     let color: Color
     let size: CGFloat
@@ -134,11 +136,11 @@ struct PencilToolIcon: View {
             Image(systemName: "pencil")
                 .resizable()
                 .frame(width: size * 0.8, height: size * 0.8)
-                .foregroundStyle(Color.navy900)
+                .foregroundStyle(Color.ink)
                 .frame(width: size, height: size)
             Circle()
                 .fill(color)
-                .overlay(Circle().strokeBorder(Color.navy900, lineWidth: 2))
+                .overlay(Circle().strokeBorder(Color.ink, lineWidth: 2))
                 .frame(width: size * 0.36, height: size * 0.36)
                 .offset(x: size * 0.04, y: size * 0.04)
         }
@@ -155,5 +157,5 @@ struct PencilToolIcon: View {
         PencilToolIcon(color: .red, size: 60)
     }
     .padding(40)
-    .background(Color.skyDesk)
+    .background(Color.deskBackground)
 }

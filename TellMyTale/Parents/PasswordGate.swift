@@ -64,14 +64,14 @@ struct PasswordGate: View {
 
                 Text("Grown-ups only")
                     .font(.rounded(34, .heavy))
-                    .foregroundStyle(Color.navy900)
+                    .foregroundStyle(Color.ink)
                     .multilineTextAlignment(.center)
                     .padding(.top, 18)
                     .accessibilityAddTraits(.isHeader)
 
                 Text(problem ?? instruction)
                     .font(.rounded(18, .semibold))
-                    .foregroundStyle(problem == nil ? Color.inkMuted : Color.navy900)
+                    .foregroundStyle(problem == nil ? Color.inkSecondary : Color.ink)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 4)
@@ -144,17 +144,18 @@ struct PasswordGate: View {
             .frame(width: 64, height: 64)
             .background(Circle().fill(Color.orange500))
             .overlay(Circle().strokeBorder(Color.navy900, lineWidth: 4))
-            .background(Circle().fill(Color.navy900).offset(y: 4))
+            .background(Circle().fill(Color.stickerShadow).offset(y: 4))
             .accessibilityHidden(true)
     }
 
-    /// Navy ring + fill, so they read without color.
+    /// Navy ring + fill, so they read without color (sky-blue ring and pale
+/// fill in Dark Mode).
     private var dots: some View {
         HStack(spacing: 12) {
             ForEach(0..<ParentPassword.length, id: \.self) { index in
                 Circle()
-                    .fill(index < digits.count ? Color.navy900 : Color.white)
-                    .overlay(Circle().strokeBorder(Color.navy900, lineWidth: 2.5))
+                    .fill(index < digits.count ? Color.ink : Color.surface)
+                    .overlay(Circle().strokeBorder(Color.outline, lineWidth: 2.5))
                     .frame(width: 16, height: 16)
             }
         }
@@ -214,7 +215,7 @@ struct PasswordGate: View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: size, weight: .medium))
-                .foregroundStyle(Color.navy900)
+                .foregroundStyle(Color.ink)
                 .frame(width: 72, height: 72)
                 .contentShape(Rectangle())
         }
@@ -228,7 +229,7 @@ struct PasswordGate: View {
             Button("Forgot password?", action: resetWithDevicePasscode)
                 .font(.rounded(16, .bold))
                 .underline()
-                .foregroundStyle(Color.navy900)
+                .foregroundStyle(Color.ink)
                 .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Rectangle())
                 .buttonStyle(.plain)
@@ -343,16 +344,17 @@ struct PasswordGate: View {
     }
 }
 
-/// A 72 pt round number key: sky-050 with a 3 pt navy edge.
+/// A 72 pt round number key: sky-050 with a 3 pt navy edge (dark surface
+/// with a sky-blue edge in Dark Mode).
 private struct KeypadKeyStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             // Grows with the text size, but stays inside the 72 pt key.
             .font(.rounded(30, .bold, maxScale: 1.5))
-            .foregroundStyle(Color.navy900)
+            .foregroundStyle(Color.ink)
             .frame(width: 72, height: 72)
-            .background(Circle().fill(configuration.isPressed ? Color.orange100 : Color.sky050))
-            .overlay(Circle().strokeBorder(Color.navy900, lineWidth: 3))
+            .background(Circle().fill(configuration.isPressed ? Color.selectedFill : Color.surfaceSoft))
+            .overlay(Circle().strokeBorder(Color.outline, lineWidth: 3))
             .contentShape(Circle())
     }
 }
@@ -375,5 +377,5 @@ private struct Shake: GeometryEffect {
     DesignScaleReader { scale in
         PasswordGate(purpose: .openSettings, scale: scale, onCancel: {}, onSuccess: {})
     }
-    .background(Color.sky050)
+    .background(Color.screenBackground)
 }

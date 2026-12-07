@@ -3,6 +3,16 @@
     {
       "filename": "tool-text-bubble.svg",
       "idiom": "universal"
+    },
+    {
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "filename": "tool-text-bubble-dark.svg",
+      "idiom": "universal"
     }
   ],
   "info": {

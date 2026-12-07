@@ -8,7 +8,8 @@
 
 import SwiftUI
 
-/// A white card with a 4 pt navy edge and a hard navy shadow.
+/// A white card with a 4 pt navy edge and a hard navy shadow (navy with a
+/// sky-blue edge in Dark Mode).
 struct SettingsCard<Content: View>: View {
     /// Stretch to the height offered, as on the two-column layout.
     var fillsHeight = false
@@ -23,9 +24,9 @@ struct SettingsCard<Content: View>: View {
             .padding(.horizontal, 24)
             .padding(.vertical, 22)
             .frame(maxWidth: .infinity, maxHeight: fillsHeight ? .infinity : nil, alignment: .topLeading)
-            .background(shape.fill(Color.white))
-            .overlay(shape.strokeBorder(Color.navy900, lineWidth: 4))
-            .background(shape.fill(Color.navy900).offset(y: 5))
+            .background(shape.fill(Color.surface))
+            .overlay(shape.strokeBorder(Color.outline, lineWidth: 4))
+            .background(shape.fill(Color.stickerShadow).offset(y: 5))
     }
 }
 
@@ -54,13 +55,13 @@ struct SettingIcon: View {
             case .symbol(let name):
                 Image(systemName: name)
                     .font(.system(size: side * 0.44, weight: .semibold))
-                    .foregroundStyle(Color.navy900)
+                    .foregroundStyle(Color.ink)
             case .accented(let name):
                 // In these symbols the accent is the primary layer.
                 Image(systemName: name)
                     .font(.system(size: side * 0.44, weight: .semibold))
                     .symbolRenderingMode(.palette)
-                    .foregroundStyle(Color.orange500, Color.navy900)
+                    .foregroundStyle(Color.orange500, Color.ink)
             case .image(let resource):
                 Image(resource)
                     .resizable()
@@ -68,24 +69,24 @@ struct SettingIcon: View {
             }
         }
         .frame(width: side, height: side)
-        .background(Circle().fill(Color.sky050))
+        .background(Circle().fill(Color.surfaceSoft))
         .accessibilityHidden(true)
     }
 }
 
-/// The brand's on/off switch: 68 × 40, navy edge, white knob. The state shows
+/// The brand's on/off switch: 68 × 40, navy edge (sky blue in Dark Mode), white knob. The state shows
 /// in the knob's position, not just the color.
 struct BrandSwitch: View {
     let isOn: Bool
 
     var body: some View {
         Capsule()
-            .fill(isOn ? Color.orange500 : Color.tileGrayTop)
-            .overlay(Capsule().strokeBorder(Color.navy900, lineWidth: 3))
+            .fill(isOn ? Color.orange500 : Color.switchOff)
+            .overlay(Capsule().strokeBorder(Color.outline, lineWidth: 3))
             .overlay(alignment: isOn ? .trailing : .leading) {
                 Circle()
                     .fill(Color.white)
-                    .overlay(Circle().strokeBorder(Color.navy900, lineWidth: 3))
+                    .overlay(Circle().strokeBorder(Color.outline, lineWidth: 3))
                     .frame(width: 30, height: 30)
                     .padding(.horizontal, 5)
             }
@@ -150,7 +151,7 @@ struct ChevronRowLabel: View {
             Spacer(minLength: 8)
             Image(systemName: "chevron.right")
                 .font(.parent(.body, .bold))
-                .foregroundStyle(Color.navy900)
+                .foregroundStyle(Color.ink)
                 .accessibilityHidden(true)
         }
         .padding(.vertical, 12)
@@ -166,10 +167,10 @@ struct RowText: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title)
                 .font(.parent(.headline, .bold))
-                .foregroundStyle(Color.navy900)
+                .foregroundStyle(Color.ink)
             Text(subtitle)
                 .font(.parent(.subheadline, .semibold))
-                .foregroundStyle(Color.inkMuted)
+                .foregroundStyle(Color.inkSecondary)
         }
     }
 }
@@ -178,7 +179,7 @@ struct RowText: View {
 struct RowDivider: View {
     var body: some View {
         Rectangle()
-            .fill(Color.sky100)
+            .fill(Color.divider)
             .frame(height: 2)
     }
 }
@@ -201,12 +202,12 @@ struct TimeChip: View {
                 Text(title)
             }
             .font(.parent(.headline, .bold))
-            .foregroundStyle(Color.navy900)
+            .foregroundStyle(Color.ink)
             .padding(.horizontal, 16)
             .padding(.vertical, 6)
             .frame(minHeight: 44)
-            .background(Capsule().fill(isSelected ? Color.orange100 : Color.sky050))
-            .overlay(Capsule().strokeBorder(Color.navy900, lineWidth: 3))
+            .background(Capsule().fill(isSelected ? Color.selectedFill : Color.surfaceSoft))
+            .overlay(Capsule().strokeBorder(Color.outline, lineWidth: 3))
             .contentShape(Capsule())
         }
         .buttonStyle(PressFadeStyle())
@@ -228,7 +229,7 @@ struct SetupLink: View {
                 Text(title).underline()
             }
             .font(.parent(.subheadline, .bold))
-            .foregroundStyle(Color.navy900)
+            .foregroundStyle(Color.ink)
             .frame(minHeight: 44)
             .contentShape(Rectangle())
         }

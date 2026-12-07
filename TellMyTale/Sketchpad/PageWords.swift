@@ -230,7 +230,7 @@ struct TextEntryPopup: View {
                 HStack(spacing: 16) {
                     Text("Add your words")
                         .font(.dialogTitle)
-                        .foregroundStyle(Color.navy900)
+                        .foregroundStyle(Color.ink)
                         .frame(maxWidth: .infinity)
                         .accessibilityAddTraits(.isHeader)
 
@@ -238,8 +238,11 @@ struct TextEntryPopup: View {
                 }
 
                 HStack(spacing: 14) {
-                    // Shows the words in the color and size they'll have.
-                    TextField("Type here", text: $text)
+                    // Shows the words in the color and size they'll have, on
+                    // white like the paper (in Dark Mode too). The placeholder
+                    // is ink-muted, 7:1 on white; the system gray is fainter.
+                    TextField("Type here", text: $text,
+                              prompt: Text("Type here").foregroundStyle(Color.inkMuted))
                         .font(.rounded(fieldFontSize, .bold, maxScale: 1.6))
                         .foregroundColor(Color(color))
                         .lightInkOutline(isLight: color.isNearWhite)
@@ -260,10 +263,10 @@ struct TextEntryPopup: View {
                         } label: {
                             Image(systemName: "trash")
                                 .font(.system(size: 24, weight: .bold))
-                                .foregroundStyle(Color.navy900)
+                                .foregroundStyle(Color.ink)
                                 .frame(width: 64, height: 64)
-                                .background(Circle().fill(Color.white))
-                                .overlay(Circle().strokeBorder(Color.navy900, lineWidth: 4))
+                                .background(Circle().fill(Color.surface))
+                                .overlay(Circle().strokeBorder(Color.outline, lineWidth: 4))
                                 .contentShape(Circle())
                         }
                         .buttonStyle(PressFadeStyle())
@@ -319,7 +322,7 @@ struct TextEntryPopup: View {
     private func sectionLabel(_ title: String) -> some View {
         Text(title)
             .font(.tileLabel)
-            .foregroundStyle(Color.inkMuted)
+            .foregroundStyle(Color.inkSecondary)
             .accessibilityAddTraits(.isHeader)
     }
 }
@@ -334,7 +337,7 @@ private struct WordColorDot: View {
         Button(action: action) {
             Circle()
                 .fill(crayon.color)
-                .overlay(Circle().strokeBorder(Color.navy900, lineWidth: 3))
+                .overlay(Circle().strokeBorder(Color.outline, lineWidth: 3))
                 .frame(width: 36, height: 36)
                 .frame(width: 46, height: 46)
                 .overlay {

@@ -3,6 +3,16 @@
     {
       "filename": "tool-eraser.svg",
       "idiom": "universal"
+    },
+    {
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "filename": "tool-eraser-dark.svg",
+      "idiom": "universal"
     }
   ],
   "info": {

@@ -3,6 +3,16 @@
     {
       "filename": "redo.svg",
       "idiom": "universal"
+    },
+    {
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "filename": "redo-dark.svg",
+      "idiom": "universal"
     }
   ],
   "info": {

@@ -3,6 +3,16 @@
     {
       "filename": "home.svg",
       "idiom": "universal"
+    },
+    {
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "filename": "home-dark.svg",
+      "idiom": "universal"
     }
   ],
   "info": {

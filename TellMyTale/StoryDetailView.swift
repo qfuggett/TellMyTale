@@ -18,7 +18,7 @@ struct StoryDetailView: View {
 
     var body: some View {
         DesignScreen { scale in
-            DottedBackground(fill: .skyDesk, dot: .skyDeskDot, spacing: 30, diameter: 2, scale: scale)
+            DottedBackground(fill: .deskBackground, dot: .deskDot, spacing: 30, diameter: 2, scale: scale)
         } content: { scale in
             VStack(spacing: 14) {
                 header
@@ -46,7 +46,7 @@ struct StoryDetailView: View {
             PillButton(title: "Back to My Stories", icon: .chevronLeft, action: onBack)
             Text("My Stories")
                 .font(.screenTitle)
-                .foregroundStyle(Color.navy900)
+                .foregroundStyle(Color.ink)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
                 .accessibilityAddTraits(.isHeader)

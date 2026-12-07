@@ -4,6 +4,7 @@
 //
 //  The Fill and Brush tool icons, drawn in code from `tool-fill.svg` and
 //  `tool-brush.svg` so their paint shows the color the child picked.
+//  Their outlines are navy, or pale sky in Dark Mode (`Color.ink`).
 //
 
 import SwiftUI
@@ -20,7 +21,7 @@ struct FillToolIcon: View {
             context.translateBy(x: 3.4, y: -0.7)
             context.scaleBy(x: 0.9, y: 0.9)
 
-            let navy = GraphicsContext.Shading.color(.navy900)
+            let navy = GraphicsContext.Shading.color(.ink)
             let paint = GraphicsContext.Shading.color(color)
 
             // The drop.
@@ -55,7 +56,7 @@ struct FillToolIcon: View {
             body.addArc(tangent1End: CGPoint(x: 23.2, y: 35), tangent2End: CGPoint(x: 8.8, y: 35), radius: 3)
             body.addArc(tangent1End: CGPoint(x: 8.8, y: 35), tangent2End: CGPoint(x: 6, y: 16), radius: 3)
             body.closeSubpath()
-            bucket.fill(body, with: .color(.white))
+            bucket.fill(body, with: .color(.iconFill))
             bucket.stroke(body, with: navy, style: StrokeStyle(lineWidth: 3.3, lineJoin: .round))
 
             let rim = Path(ellipseIn: CGRect(x: 6, y: 12.8, width: 20, height: 6.4))
@@ -96,7 +97,7 @@ struct BrushToolIcon: View {
             blob.addCurve(to: CGPoint(x: 19, y: 20), control1: CGPoint(x: 23, y: 27), control2: CGPoint(x: 23, y: 23))
             blob.closeSubpath()
             context.fill(blob, with: .color(color))
-            context.stroke(blob, with: .color(.navy900), style: StrokeStyle(lineWidth: 2.4, lineJoin: .round))
+            context.stroke(blob, with: .color(.ink), style: StrokeStyle(lineWidth: 2.4, lineJoin: .round))
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)

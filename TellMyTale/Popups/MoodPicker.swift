@@ -70,14 +70,14 @@ struct MoodPicker: View {
         Popup(
             width: 720,
             padding: EdgeInsets(top: 36, leading: 40, bottom: 40, trailing: 40),
-            fill: .sky050,
+            fill: .surfaceSoft,
             scale: scale
         ) {
             VStack(spacing: 26) {
                 HStack(spacing: 16) {
                     Text("Today I felt…")
                         .font(.dialogTitle)
-                        .foregroundStyle(Color.navy900)
+                        .foregroundStyle(Color.ink)
                         .frame(maxWidth: .infinity)
                         .accessibilityAddTraits(.isHeader)
 
@@ -86,7 +86,7 @@ struct MoodPicker: View {
 
                 Text("Pick up to \(Story.maxMoods) feelings")
                     .font(.tileLabel)
-                    .foregroundStyle(Color.inkMuted)
+                    .foregroundStyle(Color.inkSecondary)
                     .padding(.top, -14)
 
                 // `Emotions` lists the moods in the design's order:
@@ -140,7 +140,7 @@ private struct MoodTile: View {
                     .frame(width: 76, height: 76)
                 Text(mood.displayName)
                     .font(.moodLabel(selected: isSelected))
-                    .foregroundStyle(Color.navy900)
+                    .foregroundStyle(Color.ink)
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
                     .frame(minHeight: 24)
@@ -150,8 +150,8 @@ private struct MoodTile: View {
             .frame(maxWidth: .infinity)
             // Unselected tiles match the card, so they have no visible edge.
             // That's the design as drawn; it notes white tiles would separate them.
-            .background(shape.fill(isSelected ? Color.orange100 : Color.sky050))
-            .overlay(shape.strokeBorder(isSelected ? Color.orange500 : Color.sky050, lineWidth: 4))
+            .background(shape.fill(isSelected ? Color.selectedFill : Color.surfaceSoft))
+            .overlay(shape.strokeBorder(isSelected ? Color.orange500 : Color.surfaceSoft, lineWidth: 4))
             .contentShape(shape)
             .opacity(isDimmed ? 0.45 : 1)
             .animation(.easeOut(duration: 0.12), value: isSelected)
@@ -165,7 +165,7 @@ private struct MoodTile: View {
 
 #Preview(traits: .landscapeLeft) {
     DesignScreen { scale in
-        DottedBackground(fill: .skyDesk, dot: .skyDeskDot, spacing: 30, diameter: 2, scale: scale)
+        DottedBackground(fill: .deskBackground, dot: .deskDot, spacing: 30, diameter: 2, scale: scale)
     } content: { scale in
         MoodPicker(moods: [.happy, .silly], scale: scale, onClose: {}, onConfirm: { _ in })
     }

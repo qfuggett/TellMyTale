@@ -3,6 +3,16 @@
     {
       "filename": "chevron-left.svg",
       "idiom": "universal"
+    },
+    {
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "filename": "chevron-left-dark.svg",
+      "idiom": "universal"
     }
   ],
   "info": {

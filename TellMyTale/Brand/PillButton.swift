@@ -3,7 +3,7 @@
 //  TellMyTale
 //
 //  The white, navy-outlined pill used for header buttons such as Home on the
-//  My Stories screen: 54 pt tall, icon 26 + button-md label, hard navy shadow.
+//  My Stories screen (navy with a sky-blue edge in Dark Mode): 54 pt tall, icon 26 + button-md label, hard navy shadow.
 //
 
 import SwiftUI
@@ -43,12 +43,12 @@ struct PillButton: View {
                 case .symbol(let name):
                     Image(systemName: name)
                         .font(.system(size: 20, weight: .bold))
-                        .foregroundStyle(Color.navy900)
+                        .foregroundStyle(Color.ink)
                         .frame(width: 26, height: 26)
                 }
                 Text(title)
                     .font(.buttonMedium)
-                    .foregroundStyle(Color.navy900)
+                    .foregroundStyle(Color.ink)
             }
         }
         .buttonStyle(PillButtonStyle())
@@ -67,10 +67,10 @@ private struct PillButtonStyle: ButtonStyle {
             .padding(.vertical, 8)
             // Grows taller with the reader's text size; 54 pt at the default size.
             .frame(minHeight: 54)
-            .background(shape.fill(Color.white))
-            .overlay(shape.strokeBorder(Color.navy900, lineWidth: 4))
+            .background(shape.fill(Color.surface))
+            .overlay(shape.strokeBorder(Color.outline, lineWidth: 4))
             .offset(y: pressed ? 3 : 0)
-            .background(shape.fill(Color.navy900).offset(y: 4))
+            .background(shape.fill(Color.stickerShadow).offset(y: 4))
             .contentShape(shape)
             .animation(.easeOut(duration: 0.08), value: pressed)
     }

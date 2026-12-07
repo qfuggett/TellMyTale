@@ -13,7 +13,7 @@ struct Popup<Content: View>: View {
     let width: CGFloat
     /// Space between the border and the content, in design points.
     let padding: EdgeInsets
-    var fill: Color = .white
+    var fill: Color = .surface
     /// The design scale, from `DesignScreen`.
     let scale: CGFloat
     /// Centered when nil. Otherwise the card's distance from the top of the
@@ -55,6 +55,7 @@ struct Popup<Content: View>: View {
 
 /// The popups' round close button: 52 pt, `close.svg` at 24. Sky-050 on
 /// sky-050 cards; white with a 3 pt navy edge on white cards, so it shows.
+/// In Dark Mode the same, in the dark surface colors with a sky-blue edge.
 struct PopupCloseButton: View {
     var bordered = false
     let action: () -> Void
@@ -65,10 +66,10 @@ struct PopupCloseButton: View {
                 .resizable()
                 .frame(width: 24, height: 24)
                 .frame(width: 52, height: 52)
-                .background(Circle().fill(bordered ? Color.white : Color.sky050))
+                .background(Circle().fill(bordered ? Color.surface : Color.surfaceSoft))
                 .overlay {
                     if bordered {
-                        Circle().strokeBorder(Color.navy900, lineWidth: 3)
+                        Circle().strokeBorder(Color.outline, lineWidth: 3)
                     }
                 }
                 .contentShape(Circle())
