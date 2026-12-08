@@ -22,7 +22,10 @@ struct SketchpadView: View {
 
     /// The Coloring Book page on the paper, or nil for a blank Sketchpad page.
     var coloringPage: ColoringPage? = nil
-    /// Returns to the Main Page.
+    /// A saved story to keep working on, or nil for a new drawing. Saving
+    /// updates this story instead of adding another.
+    var editing: Story? = nil
+    /// Returns to the Main Page (or, when editing, to the story).
     var onGoToMain: () -> Void = {}
 
     @State private var canvasView = PKCanvasView()
@@ -175,9 +178,16 @@ struct SketchpadView: View {
                     ZStack(alignment: .topLeading) {
                         decorations
 
-                        PillButton(title: "Main", icon: .home, action: onGoToMain)
-                            .accessibilityLabel("Main page")
-                            .place(x: Self.mainButtonOrigin.x, y: Self.mainButtonOrigin.y)
+                        Group {
+                            if editing != nil {
+                                PillButton(title: "My Stories", icon: .chevronLeft, action: onGoToMain)
+                                    .accessibilityLabel("Back to My Stories")
+                            } else {
+                                PillButton(title: "Main", icon: .home, action: onGoToMain)
+                                    .accessibilityLabel("Main page")
+                            }
+                        }
+                        .place(x: Self.mainButtonOrigin.x, y: Self.mainButtonOrigin.y)
 
                         if let size = strokeSizeBinding {
                             StrokeSizePicker(
@@ -296,9 +306,11 @@ struct SketchpadView: View {
     // MARK: - Drawing time
 
     private func startDrawing() {
+        if let editing { load(editing) }
         if let reason = drawingTime.lock(settings) {
             lock = reason
-        } else if settings.moodCheckInOn {
+        } else if settings.moodCheckInOn && editing == nil {
+            // A story being edited already has its moods; "Moods" changes them.
             showingMoodPicker = true
         }
     }
@@ -350,6 +362,22 @@ struct SketchpadView: View {
     }
 
     // MARK: - Saving
+
+    /// Puts a saved story back on the page, so saving updates it.
+    private func load(_ story: Story) {
+        guard savedStoryID == nil else { return }
+        savedStoryID = story.id
+        selectedMoods = story.moods
+        textItems = story.textItems ?? []
+        fills = story.fills ?? []
+        shapes = story.shapes ?? []
+        if let data = story.drawing, let drawing = try? PKDrawing(data: data) {
+            canvasView.drawing = drawing
+        }
+        // Undo starts from the saved story, not an empty page.
+        canvasView.undoManager?.removeAllActions()
+        drawingVersion += 1
+    }
 
     /// Nothing drawn or typed yet.
     private var isPageEmpty: Bool {

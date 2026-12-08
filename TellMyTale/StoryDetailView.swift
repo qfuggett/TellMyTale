@@ -15,6 +15,8 @@ struct StoryDetailView: View {
     /// The story on the right page.
     @Binding var index: Int
     var onBack: () -> Void
+    /// Opens a story, by its place in `stories`, to keep drawing on it.
+    var onEdit: (Int) -> Void = { _ in }
 
     var body: some View {
         DesignScreen { scale in
@@ -24,7 +26,8 @@ struct StoryDetailView: View {
                 header
                 StoryBook {
                     if index > 0 {
-                        DayPage(story: stories[index - 1], side: .left) { index -= 1 }
+                        DayPage(story: stories[index - 1], side: .left,
+                                onEdit: editAction(for: index - 1)) { index -= 1 }
                     } else {
                         Text("No earlier drawings")
                             .font(.meta)
@@ -32,13 +35,20 @@ struct StoryDetailView: View {
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
                 } right: {
-                    DayPage(story: stories[index], side: .right) { index += 1 }
-                        .disabled(index + 1 >= stories.count)
+                    DayPage(story: stories[index], side: .right,
+                            onEdit: editAction(for: index),
+                            canStep: index + 1 < stories.count) { index += 1 }
                 }
             }
             .padding(EdgeInsets(top: 18, leading: 30, bottom: 20, trailing: 30))
             .designScaled(scale)
         }
+    }
+
+    /// Only today's stories can be changed (see `Story.isEditable`).
+    private func editAction(for i: Int) -> (() -> Void)? {
+        guard stories[i].isEditable else { return nil }
+        return { onEdit(i) }
     }
 
     private var header: some View {
@@ -63,19 +73,27 @@ private struct DayPage: View {
 
     var story: Story
     var side: Side
+    var onEdit: (() -> Void)?
+    var canStep = true
     var onStep: () -> Void
 
     var body: some View {
         let isLeft = side == .left
 
         VStack(spacing: 20) {
-            Text(story.longDay)
-                .font(.pageTitle)
-                .foregroundStyle(Color.navy900)
-                .lineLimit(1)
-                .minimumScaleFactor(0.5)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityAddTraits(.isHeader)
+            HStack(spacing: 12) {
+                Text(story.longDay)
+                    .font(.pageTitle)
+                    .foregroundStyle(Color.navy900)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityAddTraits(.isHeader)
+                if let onEdit {
+                    PillButton(title: "Edit", systemImage: "pencil", action: onEdit)
+                        .accessibilityLabel("Edit drawing from \(story.shortDay)")
+                }
+            }
 
             StoryPicture(story: story, height: 330, cornerRadius: 4)
                 .padding(EdgeInsets(top: 12, leading: 12, bottom: 10, trailing: 12))
@@ -116,6 +134,7 @@ private struct DayPage: View {
             RoundArrowButton(direction: isLeft ? .back : .forward,
                              label: isLeft ? "Earlier day" : "Later day",
                              action: onStep)
+                .disabled(!canStep)
         }
         .padding(EdgeInsets(top: 22, leading: 30, bottom: 14, trailing: 30))
     }

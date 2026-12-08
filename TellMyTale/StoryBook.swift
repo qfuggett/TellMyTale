@@ -206,6 +206,14 @@ enum StoryImages {
 }
 
 extension Story {
+    /// A story can be changed only on the day it was made, so each page
+    /// stays a record of how that day felt. It also needs its PencilKit
+    /// drawing; older stories kept only the picture.
+    var isEditable: Bool {
+        guard drawing != nil, let date else { return false }
+        return Calendar.current.isDateInToday(date)
+    }
+
     /// "Mon, Nov 10". Stories saved before dates were kept show their title.
     var shortDay: String {
         date?.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()) ?? title

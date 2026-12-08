@@ -18,6 +18,8 @@ struct AllStoriesView: View {
     @State private var spread = 0
     /// The story open in Story detail, by its place in `stories`.
     @State private var openStory: Int?
+    /// The story open in the Sketchpad to be changed, by its place in `stories`.
+    @State private var editingStory: Int?
 
     private static let perSpread = 15
     private static let perLeftPage = 9
@@ -26,7 +28,16 @@ struct AllStoriesView: View {
         // Stories are saved in order, so the list is already oldest first.
         let stories = storiesManager.stories
 
-        if let openStory, stories.indices.contains(openStory) {
+        if let editingStory, stories.indices.contains(editingStory) {
+            let story = stories[editingStory]
+            SketchpadView(
+                coloringPage: story.type == .school ? .classroom : nil,
+                editing: story,
+                onGoToMain: { self.editingStory = nil }
+            )
+            // A fresh Sketchpad for each story edited.
+            .id(story.id)
+        } else if let openStory, stories.indices.contains(openStory) {
             StoryDetailView(
                 stories: stories,
                 index: Binding(get: { openStory }, set: { self.openStory = $0 }),
@@ -34,7 +45,8 @@ struct AllStoriesView: View {
                     // Back to the spread holding the story last shown.
                     spread = openStory / Self.perSpread
                     self.openStory = nil
-                }
+                },
+                onEdit: { editingStory = $0 }
             )
         } else {
             storybook(stories)
