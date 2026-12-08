@@ -3,8 +3,10 @@
 //  TellMyTale
 //
 //  "Grown-ups only": the parent password popup. It guards For Parents and
-//  unlocks drawing after the time limit or at bedtime. The first time, it
-//  has the grown-up make the password; it also changes and resets it.
+//  deleting a child's profile, unlocks drawing after the time limit or at
+//  bedtime, and lets a child who forgot their secret shape into their
+//  profile. The first time (also before the first new profile), it has the
+//  grown-up make the password; it also changes and resets it.
 //
 
 import SwiftUI
@@ -12,6 +14,11 @@ import SwiftUI
 struct PasswordGate: View {
     enum Purpose {
         case openSettings, timeUp, bedtime, changePassword
+        /// Before adding a child, when there's no parent password yet.
+        case newProfile
+        case deleteProfile
+        /// A child forgot their secret shape.
+        case switchProfile
     }
 
     let purpose: Purpose
@@ -125,11 +132,18 @@ struct PasswordGate: View {
             case .timeUp: "Drawing time is up for today. Enter your parent password to add 15 minutes."
             case .bedtime: "It's bedtime. Enter your parent password to add 15 minutes."
             case .changePassword: "Enter your current parent password."
+            case .newProfile: "Enter your parent password to add a child."
+            case .deleteProfile: "Enter your parent password to delete this profile and its drawings."
+            case .switchProfile: "Enter your parent password to switch to this child's profile."
             }
         case .pickNew:
-            purpose == .changePassword || isResetting
-                ? "Pick 6 new numbers."
-                : "Make a parent password: pick 6 numbers only grown-ups know."
+            if purpose == .changePassword || isResetting {
+                "Pick 6 new numbers."
+            } else if purpose == .newProfile {
+                "Before adding a child, a grown-up makes a parent password: pick 6 numbers only grown-ups know."
+            } else {
+                "Make a parent password: pick 6 numbers only grown-ups know."
+            }
         case .confirmNew:
             "Type the same 6 numbers again."
         }
@@ -360,7 +374,7 @@ private struct KeypadKeyStyle: ButtonStyle {
 }
 
 /// Shakes side to side once for each whole step of `amount`.
-private struct Shake: GeometryEffect {
+struct Shake: GeometryEffect {
     var amount: CGFloat
 
     var animatableData: CGFloat {

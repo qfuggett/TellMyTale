@@ -24,6 +24,8 @@ struct AppTileButton: View {
     var pillSize = CGSize(width: 184, height: 48)
     /// An orange lock badge on the tile, for sections behind the parent password.
     var isLocked = false
+    /// The width of the whole button (its touch area), in design points.
+    var width: CGFloat = 190
     let action: () -> Void
 
     var body: some View {
@@ -31,7 +33,8 @@ struct AppTileButton: View {
             Text(title)
         }
         .buttonStyle(
-            AppTileButtonStyle(art: art, style: style, tileSize: tileSize, pillSize: pillSize, isLocked: isLocked)
+            AppTileButtonStyle(art: art, style: style, tileSize: tileSize, pillSize: pillSize,
+                               isLocked: isLocked, width: width)
         )
         .accessibilityHint(isLocked ? "Asks for the parent password." : "")
     }
@@ -43,6 +46,7 @@ private struct AppTileButtonStyle: ButtonStyle {
     let tileSize: CGSize
     let pillSize: CGSize
     let isLocked: Bool
+    let width: CGFloat
 
     func makeBody(configuration: Configuration) -> some View {
         let pressed = configuration.isPressed
@@ -85,7 +89,7 @@ private struct AppTileButtonStyle: ButtonStyle {
                 .background(pillShape.fill(Color.namePill))
                 .background(pillShape.fill(Color.navy950).offset(y: pressed ? 2 : 4))
         }
-        .frame(width: 190)
+        .frame(width: width)
         .offset(y: pressed ? 2 : 0)
         .contentShape(Rectangle())
         .animation(.easeOut(duration: 0.08), value: pressed)

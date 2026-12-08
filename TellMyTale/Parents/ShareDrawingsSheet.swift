@@ -11,8 +11,11 @@ import SwiftUI
 import UIKit
 
 struct ShareDrawingsSheet: View {
-    /// Every saved story. Ones without a picture are left out.
+    /// Every child's saved stories. Ones without a picture are left out.
     let stories: [Story]
+    /// Each child's name, by profile, shown under their drawings when more
+    /// than one child uses the app.
+    var childNames: [UUID: String] = [:]
 
     @Environment(\.dismiss) private var dismiss
     @State private var selected: Set<UUID> = []
@@ -48,7 +51,8 @@ struct ShareDrawingsSheet: View {
 
                     LazyVGrid(columns: columns, spacing: 20) {
                         ForEach(drawings) { story in
-                            DrawingChoice(story: story, isSelected: selected.contains(story.id)) {
+                            DrawingChoice(story: story, childName: childName(of: story),
+                                          isSelected: selected.contains(story.id)) {
                                 toggle(story)
                             }
                         }
@@ -105,6 +109,12 @@ struct ShareDrawingsSheet: View {
         story.artImage.flatMap(UIImage.init(data:)).map(Image.init(uiImage:)) ?? Image(systemName: "photo")
     }
 
+    /// The child who made it, when there's more than one child.
+    private func childName(of story: Story) -> String? {
+        guard childNames.count > 1 else { return nil }
+        return story.profileID.flatMap { childNames[$0] }
+    }
+
     private func toggle(_ story: Story) {
         if selected.contains(story.id) {
             selected.remove(story.id)
@@ -128,9 +138,11 @@ private struct ShareBarLabel: View {
     }
 }
 
-/// One drawing in the picker: the picture and its day, with a check when chosen.
+/// One drawing in the picker: the picture, who made it and its day, with a
+/// check when chosen.
 private struct DrawingChoice: View {
     let story: Story
+    let childName: String?
     let isSelected: Bool
     let action: () -> Void
 
@@ -140,7 +152,7 @@ private struct DrawingChoice: View {
         Button(action: action) {
             VStack(spacing: 8) {
                 StoryPicture(story: story, height: 150, cornerRadius: 8)
-                Text(story.shortDay)
+                Text(childName.map { "\($0) · \(story.shortDay)" } ?? story.shortDay)
                     .font(.parent(.subheadline, .bold))
                     .foregroundStyle(Color.ink)
                     .lineLimit(1)
@@ -161,7 +173,7 @@ private struct DrawingChoice: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(story.drawingDescription)
+        .accessibilityLabel(childName.map { "\($0): \(story.drawingDescription)" } ?? story.drawingDescription)
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }
 }

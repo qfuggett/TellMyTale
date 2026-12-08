@@ -15,6 +15,7 @@ struct ForParentsView: View {
 
     @Environment(ParentSettings.self) private var settings
     @Environment(StoriesManager.self) private var storiesManager
+    @Environment(ProfilesManager.self) private var profiles
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .largeTitle) private var titleSize: CGFloat = 38
 
@@ -30,6 +31,13 @@ struct ForParentsView: View {
     private static let presetMinutes = [15, 30, 45, 60]
 
     private var stacksColumns: Bool { typeSize.isAccessibilitySize }
+
+    /// Each child's name for the share picker ("Child 2" before they've named themselves).
+    private var childNames: [UUID: String] {
+        Dictionary(uniqueKeysWithValues: profiles.profiles.enumerated().map { index, profile in
+            (profile.id, profile.hasName ? profile.name : "Child \(index + 1)")
+        })
+    }
 
     var body: some View {
         GeometryReader { proxy in
@@ -91,7 +99,7 @@ struct ForParentsView: View {
             updateReminder(isOn)
         }
         .sheet(isPresented: $choosingDrawings) {
-            ShareDrawingsSheet(stories: storiesManager.stories)
+            ShareDrawingsSheet(stories: storiesManager.allStories, childNames: childNames)
                 .presentationSizing(.page)
         }
     }
@@ -328,7 +336,7 @@ struct ForParentsView: View {
     /// ones they choose.
     @ViewBuilder
     private var shareRow: some View {
-        if !storiesManager.stories.contains(where: { $0.artImage != nil }) {
+        if !storiesManager.allStories.contains(where: { $0.artImage != nil }) {
             ChevronRowLabel(
                 icon: .symbol("square.and.arrow.up"),
                 title: "Share the storybook",
@@ -434,11 +442,13 @@ private struct CustomTimePicker: View {
     ForParentsView()
         .environment(ParentSettings())
         .environment(StoriesManager())
+        .environment(ProfilesManager.preview(names: ["Maya", "Leo"]))
 }
 
 #Preview("Dark Mode", traits: .landscapeLeft) {
     ForParentsView()
         .environment(ParentSettings())
         .environment(StoriesManager())
+        .environment(ProfilesManager.preview(names: ["Maya", "Leo"]))
         .preferredColorScheme(.dark)
 }

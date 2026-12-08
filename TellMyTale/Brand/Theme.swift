@@ -128,6 +128,10 @@ extension Color {
     static let namePill = Color(light: .navy900, dark: .sky300)
     static let namePillText = Color(light: .white, dark: .navy900)
 
+    /// Words and icons for deleting things, e.g. "Delete Profile": dark red
+    /// on white (6.6:1), light coral on the dark surface (5.0:1).
+    static let danger = Color(light: Color(hex: 0xB42318), dark: Color(hex: 0xFFB4A9))
+
     // Soft shadows and edges around the paper, tiles and storybook
     static let paperShadow = Color(light: .navy900.opacity(0.22), dark: .black.opacity(0.4))
     static let tileShadow = Color(light: .navy900.opacity(0.25), dark: .black.opacity(0.4))

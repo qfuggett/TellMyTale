@@ -65,8 +65,10 @@ struct ContentView: View {
 }
 
 #Preview(traits: .landscapeLeft) {
+    let stories = StoriesManager()
     ContentView()
-        .environment(StoriesManager())
+        .environment(stories)
+        .environment(ProfilesManager.preview(stories: stories))
         .environment(ParentSettings())
         .environment(DrawingTimeKeeper())
 }
