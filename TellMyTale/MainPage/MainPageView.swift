@@ -16,6 +16,7 @@ struct MainPageView: View {
     var onOpenForParents: () -> Void = {}
 
     @Environment(ProfilesManager.self) private var profiles
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var popup: ProfilePopup?
 
     /// The profile popups, one at a time.
@@ -63,9 +64,13 @@ struct MainPageView: View {
                     }
                     .padding(.leading, 158)
 
-                    // The children under Sketchpad, New Profile under
-                    // Coloring Book, For Parents under My Stories.
-                    ProfileRowLayout(kidCount: profiles.profiles.count, hasCard: profiles.canAddProfile) {
+                    // The children from under the "S" of Sketchpad, New
+                    // Profile under Coloring Book, For Parents under My Stories.
+                    ProfileRowLayout(
+                        kidCount: profiles.profiles.count,
+                        hasCard: profiles.canAddProfile,
+                        firstKidCenter: ProfileRowLayout.sketchpadSCenter(for: typeSize)
+                    ) {
                         ForEach(profiles.profiles) { profile in
                             KidButton(profile: profile, isCurrent: profile.id == profiles.currentID) {
                                 tapped(profile)
@@ -220,7 +225,8 @@ struct MainPageView: View {
         ZStack(alignment: .topLeading) {
             doodle(.doodleStar, width: 70, height: 70).place(x: 70, y: 54)
             doodle(.doodleSquiggle, width: 120, height: 50).place(x: 990, y: 70)
-            doodle(.doodleDashedCircle, width: 60, height: 60).place(x: 58, y: 700)
+            // Centered where the dashed circle was (88, 730), about as big.
+            doodle(.doodleRainbow, width: 96, height: 51).place(x: 40, y: 705)
             doodle(.doodleSparkle, width: 56, height: 56).place(x: 1060, y: 710)
         }
         .accessibilityHidden(true)

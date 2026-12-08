@@ -3,11 +3,11 @@
 //  TellMyTale
 //
 //  The Main Page's second row: the children (one per profile, oldest first)
-//  starting under Sketchpad, the "New Profile" card under Coloring Book and
+//  starting under the "S" of Sketchpad, the "New Profile" card under Coloring Book and
 //  For Parents under My Stories. The first three children stand left of the
 //  card; the 4th to 6th stand on its other side, between it and For
 //  Parents, so the card never moves. At seven children the card goes away
-//  and they stand in one row from under Sketchpad.
+//  and they stand in one row from under the "S".
 //
 
 import SwiftUI
@@ -19,9 +19,11 @@ import SwiftUI
 struct ProfileRowLayout: Layout {
     let kidCount: Int
     let hasCard: Bool
+    /// Where the first child stands: under the "S" of Sketchpad. See
+    /// `sketchpadSCenter(for:)`.
+    let firstKidCenter: CGFloat
 
-    /// Centers of the tiles above: Sketchpad, Coloring Book, My Stories.
-    private static let firstKidCenter: CGFloat = 253
+    /// Centers of the tiles above: Coloring Book, My Stories.
     private static let cardCenter: CGFloat = 590
     private static let forParentsCenter: CGFloat = 927
     /// How many children stand left of the New Profile card.
@@ -43,7 +45,7 @@ struct ProfileRowLayout: Layout {
         let parentsLeft = Self.forParentsCenter - forParentsWidth / 2 - Self.gap
         let cardLeft = Self.cardCenter - cardWidth / 2 - Self.gap
         let cardRight = Self.cardCenter + cardWidth / 2 + Self.gap
-        let firstLeft = Self.firstKidCenter - Self.maxPillHalf
+        let firstLeft = firstKidCenter - Self.maxPillHalf
 
         // Each child's center, group (0: left of the card, 1: right of it)
         // and the space their group may use.
@@ -54,7 +56,7 @@ struct ProfileRowLayout: Layout {
         if hasCard {
             let leftCount = min(kidCount, Self.leftGroupSize)
             for index in 0..<leftCount {
-                centers.append(Self.firstKidCenter + CGFloat(index) * Self.maxSlot)
+                centers.append(firstKidCenter + CGFloat(index) * Self.maxSlot)
                 groups.append(0)
                 limits.append((firstLeft, cardLeft))
             }
@@ -74,9 +76,9 @@ struct ProfileRowLayout: Layout {
         } else {
             // Seven children: one row from under Sketchpad to For Parents.
             let count = CGFloat(max(kidCount, 1))
-            let slot = min(Self.maxSlot, (parentsLeft - Self.firstKidCenter) / (count - 0.5))
+            let slot = min(Self.maxSlot, (parentsLeft - firstKidCenter) / (count - 0.5))
             for index in 0..<kidCount {
-                centers.append(Self.firstKidCenter + CGFloat(index) * slot)
+                centers.append(firstKidCenter + CGFloat(index) * slot)
                 groups.append(0)
                 limits.append((firstLeft, parentsLeft))
             }
@@ -94,6 +96,23 @@ struct ProfileRowLayout: Layout {
             placement.pillRooms.append(2 * min(Self.maxPillHalf, center - left, right - center))
         }
         return placement
+    }
+
+    /// The center of the "S" in the Sketchpad label, in design points. The
+    /// label is centered under the tile (at x 253) and grows with the
+    /// reader's text size, so the "S" moves left as the text gets bigger.
+    static func sketchpadSCenter(for typeSize: DynamicTypeSize) -> CGFloat {
+        let size = BrandFont.tileLabel.scaledSize(for: typeSize)
+        var font = UIFont.systemFont(ofSize: size, weight: .semibold)
+        if let rounded = font.fontDescriptor.withDesign(.rounded) {
+            font = UIFont(descriptor: rounded, size: size)
+        }
+        let attributes: [NSAttributedString.Key: Any] = [.font: font]
+        let word = ("Sketchpad" as NSString).size(withAttributes: attributes).width
+        let letter = ("S" as NSString).size(withAttributes: attributes).width
+        // The label shrinks to fit its 184-wide pill (6 pt each side).
+        let fit = min(1, 172 / word)
+        return 253 - word * fit / 2 + letter * fit / 2
     }
 
     private func sizes(_ subviews: Subviews) -> (kids: [CGSize], card: CGSize?, forParents: CGSize, placement: Placement) {
