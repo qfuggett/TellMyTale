@@ -41,9 +41,12 @@ struct ForParentsView: View {
 
     var body: some View {
         GeometryReader { proxy in
+            // iPhone: laid out as on iPad, then shrunk to fit (page 6 of the
+            // iPhone design). 1 on iPad.
+            let zoom = Design.phoneZoom(for: proxy.size.width)
             ScrollView {
                 // Fill the screen when everything fits; scroll when it doesn't.
-                FillHeight(height: proxy.size.height) {
+                FillHeight(height: proxy.size.height / zoom) {
                     VStack(spacing: 22) {
                         header
                         columns
@@ -52,6 +55,7 @@ struct ForParentsView: View {
                     .padding(.top, 20)
                     .padding(.bottom, 26)
                 }
+                .zoomedOut(zoom)
             }
         }
         .background {
@@ -194,12 +198,12 @@ struct ForParentsView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     SwitchArea(
                         title: "Let my child leave the app",
-                        hint: "When off, iPad's Guided Access keeps your child in Tell My Tale.",
+                        hint: "When off, \(Design.deviceName)'s Guided Access keeps your child in Tell My Tale.",
                         isOn: $settings.childCanLeaveApp
                     ) {
                         VStack(alignment: .leading, spacing: 8) {
                             cardTitle("Let my child leave the app", isOn: settings.childCanLeaveApp)
-                            cardText("Off: your child stays in Tell My Tale. iPad's Guided Access blocks going home and switching apps until you unlock it.")
+                            cardText("Off: your child stays in Tell My Tale. \(Design.deviceName)'s Guided Access blocks going home and switching apps until you unlock it.")
                             statusText(status)
                         }
                     }
@@ -269,12 +273,12 @@ struct ForParentsView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     SwitchArea(
                         title: "Turn off other notifications",
-                        hint: "Uses iPad's Do Not Disturb while your child draws.",
+                        hint: "Uses \(Design.deviceName)'s Do Not Disturb while your child draws.",
                         isOn: $settings.silenceOtherNotifications
                     ) {
                         VStack(alignment: .leading, spacing: 8) {
                             cardTitle("Turn off other notifications", isOn: settings.silenceOtherNotifications)
-                            cardText("Hides banners, sounds and badges from other apps while your child is drawing, so nothing breaks their train of thought. Uses iPad's Do Not Disturb.")
+                            cardText("Hides banners, sounds and badges from other apps while your child is drawing, so nothing breaks their train of thought. Uses \(Design.deviceName)'s Do Not Disturb.")
                             statusText(status)
                         }
                     }

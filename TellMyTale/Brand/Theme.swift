@@ -6,6 +6,7 @@
 //
 
 import SwiftUI
+import UIKit
 
 // MARK: - Colors
 
@@ -276,9 +277,22 @@ extension Font.TextStyle {
 // MARK: - Layout
 
 enum Design {
-    /// Every screen is laid out at this size (iPad Air 11-inch, landscape)
-    /// and scaled to fit other iPads.
-    static let screenSize = CGSize(width: 1180, height: 820)
+    /// Running on an iPhone (always landscape). Screens there use the
+    /// iPhone layouts from "Tell My Tale – iPhone landscape".
+    static let isPhone = UIDevice.current.userInterfaceIdiom == .phone
+
+    /// Every screen is laid out at this size and scaled to fit the device.
+    /// iPad: 1180 × 820 (iPad Air 11-inch, landscape). iPhone: 1300 × 598,
+    /// the iPhone's shape in the same units, so buttons, faces and text keep
+    /// their iPad sizes and end up about 70% as big on the phone, as in the
+    /// iPhone design. (iPhone design pixels × 1 / 0.7 = these points.)
+    static let screenSize = isPhone ? phoneScreenSize : padScreenSize
+
+    /// "iPhone" or "iPad", for words that name the device.
+    static let deviceName = isPhone ? "iPhone" : "iPad"
+
+    static let padScreenSize = CGSize(width: 1180, height: 820)
+    static let phoneScreenSize = CGSize(width: 1300, height: 598)
 }
 
 // MARK: - Hard "sticker" shadow

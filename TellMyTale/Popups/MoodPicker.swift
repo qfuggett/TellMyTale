@@ -67,13 +67,17 @@ struct MoodPicker: View {
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 16), count: 4)
 
     var body: some View {
+        // iPhone (page 2 of the iPhone design): wider and tighter, so it
+        // fits the short screen at full size.
         Popup(
-            width: 720,
-            padding: EdgeInsets(top: 36, leading: 40, bottom: 40, trailing: 40),
+            width: Design.isPhone ? 850 : 720,
+            padding: Design.isPhone
+                ? EdgeInsets(top: 22, leading: 40, bottom: 28, trailing: 40)
+                : EdgeInsets(top: 36, leading: 40, bottom: 40, trailing: 40),
             fill: .surfaceSoft,
             scale: scale
         ) {
-            VStack(spacing: 26) {
+            VStack(spacing: Design.isPhone ? 14 : 26) {
                 HStack(spacing: 16) {
                     Text("Today I felt…")
                         .font(.dialogTitle)
@@ -87,11 +91,11 @@ struct MoodPicker: View {
                 Text("Pick up to \(Story.maxMoods) feelings")
                     .font(.tileLabel)
                     .foregroundStyle(Color.inkSecondary)
-                    .padding(.top, -14)
+                    .padding(.top, Design.isPhone ? -10 : -14)
 
                 // `Emotions` lists the moods in the design's order:
                 // Happy, Mad, Sad, Excited / Calm, Silly, Scared, Tired.
-                LazyVGrid(columns: columns, spacing: 16) {
+                LazyVGrid(columns: columns, spacing: Design.isPhone ? 8 : 16) {
                     ForEach(Emotions.allCases, id: \.self) { mood in
                         let isSelected = choices.contains(mood)
                         MoodTile(
@@ -146,7 +150,9 @@ private struct MoodTile: View {
                     .frame(minHeight: 24)
             }
             // 14 / 8 / 12 inside a 4 pt border.
-            .padding(EdgeInsets(top: 18, leading: 12, bottom: 16, trailing: 12))
+            .padding(Design.isPhone
+                     ? EdgeInsets(top: 10, leading: 12, bottom: 8, trailing: 12)
+                     : EdgeInsets(top: 18, leading: 12, bottom: 16, trailing: 12))
             .frame(maxWidth: .infinity)
             // Unselected tiles match the card, so they have no visible edge.
             // That's the design as drawn; it notes white tiles would separate them.

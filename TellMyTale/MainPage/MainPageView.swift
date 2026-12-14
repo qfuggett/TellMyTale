@@ -50,11 +50,31 @@ struct MainPageView: View {
                 // so it stays centered when larger text makes it wider.
                 TitleBanner()
                     .frame(width: Design.screenSize.width)
-                    .place(x: 0, y: 42)
+                    .place(x: 0, y: Design.isPhone ? 26 : 42)
 
-                // Two rows, so the second moves down when larger text makes
-                // a label above taller. At the default text size the second
-                // row's tiles sit at y 496, as designed.
+                if Design.isPhone {
+                    phoneRows
+                } else {
+                    padRows
+                }
+            }
+            .designScaled(scale)
+            .accessibilityHidden(popup != nil)
+
+            // Popups cover the whole display, not just the design area.
+            if let popup {
+                profilePopup(popup, scale: scale)
+                    .transition(.opacity)
+            }
+        }
+    }
+
+    /// iPad: the two rows, so the second moves down when larger text makes
+    /// a label above taller.
+    private var padRows: some View {
+
+                // At the default text size the second row's tiles sit at
+                // y 496, as designed.
                 VStack(alignment: .leading, spacing: 86) {
                     // Sketchpad at x 158, Coloring Book at 495, My Stories at 832.
                     HStack(alignment: .top, spacing: 147) {
@@ -66,43 +86,73 @@ struct MainPageView: View {
 
                     // The children from under the "S" of Sketchpad, New
                     // Profile under Coloring Book, For Parents under My Stories.
-                    ProfileRowLayout(
-                        kidCount: profiles.profiles.count,
-                        hasCard: profiles.canAddProfile,
-                        firstKidCenter: ProfileRowLayout.sketchpadSCenter(for: typeSize)
-                    ) {
-                        ForEach(profiles.profiles) { profile in
-                            KidButton(profile: profile, isCurrent: profile.id == profiles.currentID) {
-                                tapped(profile)
-                            }
-                        }
-
-                        if profiles.canAddProfile {
-                            NewProfileCard(action: addProfileTapped)
-                        }
-
-                        AppTileButton(
-                            title: "For Parents",
-                            art: .tileForParents,
-                            style: .settings,
-                            tileSize: CGSize(width: 119, height: 115),
-                            pillSize: CGSize(width: 137, height: 35),
-                            isLocked: true,
-                            width: 137,
-                            action: onOpenForParents
-                        )
-                    }
+                    profileRow(firstKidCenter: ProfileRowLayout.sketchpadSCenter(for: typeSize))
                 }
                 .place(x: 0, y: 180)
-            }
-            .designScaled(scale)
-            .accessibilityHidden(popup != nil)
+    }
 
-            // Popups cover the whole display, not just the design area.
-            if let popup {
-                profilePopup(popup, scale: scale)
-                    .transition(.opacity)
+    /// iPhone (page 1 of the iPhone design): the three big tiles in one row
+    /// near the top, and the children, New Profile and For Parents along
+    /// the bottom, the children under Sketchpad.
+    private var phoneRows: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            // Sketchpad centered at x 383, Coloring Book at 650, My Stories at 917.
+            HStack(alignment: .top, spacing: 43) {
+                phoneTile("Sketchpad", art: .tileSketchpad, action: onOpenSketchpad)
+                phoneTile("Coloring Book", art: .tileColoringBook, action: onOpenColoringBook)
+                phoneTile("My Stories", art: .tileMyStories, action: onOpenMyStories)
             }
+            .padding(.leading, 271)
+
+            Spacer(minLength: 16)
+
+            // Standing on the line where New Profile's and For Parents'
+            // name pills end (y 535).
+            profileRow(firstKidCenter: 383)
+        }
+        .frame(height: 535 - 143, alignment: .top)
+        .place(x: 0, y: 143)
+    }
+
+    private func phoneTile(_ title: String, art: ImageResource, action: @escaping () -> Void) -> some View {
+        AppTileButton(
+            title: title,
+            art: art,
+            tileSize: CGSize(width: 146, height: 146),
+            pillSize: CGSize(width: 220, height: 47),
+            width: 224,
+            action: action
+        )
+    }
+
+    /// The children, then New Profile (while there's room for another
+    /// child), then For Parents.
+    private func profileRow(firstKidCenter: CGFloat) -> some View {
+        ProfileRowLayout(
+            kidCount: profiles.profiles.count,
+            hasCard: profiles.canAddProfile,
+            firstKidCenter: firstKidCenter
+        ) {
+            ForEach(profiles.profiles) { profile in
+                KidButton(profile: profile, isCurrent: profile.id == profiles.currentID) {
+                    tapped(profile)
+                }
+            }
+
+            if profiles.canAddProfile {
+                NewProfileCard(action: addProfileTapped)
+            }
+
+            AppTileButton(
+                title: "For Parents",
+                art: .tileForParents,
+                style: .settings,
+                tileSize: Design.isPhone ? CGSize(width: 92, height: 92) : CGSize(width: 119, height: 115),
+                pillSize: Design.isPhone ? CGSize(width: 194, height: 41) : CGSize(width: 137, height: 35),
+                isLocked: true,
+                width: Design.isPhone ? 194 : 137,
+                action: onOpenForParents
+            )
         }
     }
 
@@ -223,11 +273,19 @@ struct MainPageView: View {
     /// Decorative doodles, hidden from VoiceOver.
     private var doodles: some View {
         ZStack(alignment: .topLeading) {
-            doodle(.doodleStar, width: 70, height: 70).place(x: 70, y: 54)
-            doodle(.doodleSquiggle, width: 120, height: 50).place(x: 990, y: 70)
-            // Centered where the dashed circle was (88, 730), about as big.
-            doodle(.doodleRainbow, width: 96, height: 51).place(x: 40, y: 705)
-            doodle(.doodleSparkle, width: 56, height: 56).place(x: 1060, y: 710)
+            if Design.isPhone {
+                // In the corners, clear of the iPhone's camera on the left.
+                doodle(.doodleStar, width: 63, height: 63).place(x: 129, y: 35)
+                doodle(.doodleSquiggle, width: 109, height: 45).place(x: 1054, y: 48)
+                doodle(.doodleRainbow, width: 89, height: 47).place(x: 127, y: 494)
+                doodle(.doodleSparkle, width: 51, height: 51).place(x: 1117, y: 484)
+            } else {
+                doodle(.doodleStar, width: 70, height: 70).place(x: 70, y: 54)
+                doodle(.doodleSquiggle, width: 120, height: 50).place(x: 990, y: 70)
+                // Centered where the dashed circle was (88, 730), about as big.
+                doodle(.doodleRainbow, width: 96, height: 51).place(x: 40, y: 705)
+                doodle(.doodleSparkle, width: 56, height: 56).place(x: 1060, y: 710)
+            }
         }
         .accessibilityHidden(true)
         .allowsHitTesting(false)

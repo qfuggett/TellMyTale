@@ -80,10 +80,13 @@ struct SketchpadView: View {
     @Environment(DrawingTimeKeeper.self) private var drawingTime
     @Environment(\.scenePhase) private var scenePhase
 
-    // Layout, in design points. The Main button sits above the paper's
-    // top-left corner; the paper fills the rest of the height.
+    // Layout, in design points. iPad: the Main button sits above the paper's
+    // top-left corner; the paper fills the rest of the height. iPhone (page 3
+    // of the iPhone design): a tool rail on each side and the paper between.
     private static let mainButtonOrigin = CGPoint(x: 22, y: 16)
-    private static let paperFrame = CGRect(x: 22, y: 88, width: 1000, height: 710)
+    private static let paperFrame = Design.isPhone
+        ? CGRect(x: 239, y: 20, width: 784, height: 557)
+        : CGRect(x: 22, y: 88, width: 1000, height: 710)
     private static let paperShape = HandDrawnShape.points([18, 30, 22, 34], [30, 18, 34, 22])
     private static let paperBorder: CGFloat = 4
 
@@ -91,6 +94,8 @@ struct SketchpadView: View {
         DesignScreen { scale in
             DottedBackground(fill: .deskBackground, dot: .deskDot, spacing: 30, diameter: 2, scale: scale)
         } content: { scale in
+            // Screen points per page point, for everything drawn on the page.
+            let zoom = scale * Self.pageFactor
             ZStack {
                 ZStack(alignment: .topLeading) {
                     // 1. Paper, drawn at design size and scaled.
@@ -102,7 +107,7 @@ struct SketchpadView: View {
                     // 2. The coloring page's white shapes and lines, under the coloring.
                     if let coloringPage {
                         onPage(scale: scale) {
-                            ColoringPageArt(page: coloringPage, scale: scale)
+                            ColoringPageArt(page: coloringPage, scale: zoom)
                         }
                         .allowsHitTesting(false)
                     }
@@ -113,8 +118,15 @@ struct SketchpadView: View {
                             fills: fills,
                             regions: regions,
                             pageSize: Self.pageSize,
-                            scale: scale
+                            scale: zoom
                         )
+                    }
+                    .allowsHitTesting(false)
+
+                    // 2c. Shapes sent to the back, under the drawing so the child
+                    //     can draw over them.
+                    onPage(scale: scale) {
+                        PageShapesArtLayer(shapes: shapes.filter(\.behind), pageSize: Self.pageSize, scale: zoom)
                     }
                     .allowsHitTesting(false)
 
@@ -126,7 +138,7 @@ struct SketchpadView: View {
                     //    them, then shapes and the child's words.
                     if let coloringPage {
                         onPage(scale: scale) {
-                            ColoringPageInk(page: coloringPage, scale: scale)
+                            ColoringPageInk(page: coloringPage, scale: zoom)
                         }
                         .allowsHitTesting(false)
                     }
@@ -137,11 +149,14 @@ struct SketchpadView: View {
                             selectedID: $selectedShapeID,
                             isEditing: selectedTool == .shapes,
                             pageSize: Self.pageSize,
-                            scale: scale,
+                            scale: zoom,
                             onMove: { id, center in changeShape(id) { $0.center = center } },
                             onResize: { id, size in changeShape(id) { $0.size = size } },
                             onRemove: { id in
                                 changePage { shapes.removeAll { $0.id == id } }
+                            },
+                            onChangeLayer: { id in
+                                changeShape(id) { $0.isBehind = !$0.behind }
                             }
                         )
                     }
@@ -151,7 +166,7 @@ struct SketchpadView: View {
                             items: $textItems,
                             isEditing: selectedTool == .text,
                             pageSize: Self.pageSize,
-                            scale: scale
+                            scale: zoom
                         ) { point in
                             startNewWords(at: point)
                         } onEdit: { words in
@@ -165,7 +180,7 @@ struct SketchpadView: View {
                             Color.clear
                                 .contentShape(Rectangle())
                                 .onTapGesture { location in
-                                    fill(at: CGPoint(x: location.x / scale, y: location.y / scale))
+                                    fill(at: CGPoint(x: location.x / zoom, y: location.y / zoom))
                                 }
                                 .accessibilityElement()
                                 .accessibilityLabel("Drawing paper")
@@ -178,110 +193,17 @@ struct SketchpadView: View {
                     ZStack(alignment: .topLeading) {
                         decorations
 
-                        Group {
-                            if editing != nil {
-                                PillButton(title: "My Stories", icon: .chevronLeft, action: onGoToMain)
-                                    .accessibilityLabel("Back to My Stories")
-                            } else {
-                                PillButton(title: "Main", icon: .home, action: onGoToMain)
-                                    .accessibilityLabel("Main page")
-                            }
+                        if Design.isPhone {
+                            phoneControls
+                        } else {
+                            padControls
                         }
-                        .place(x: Self.mainButtonOrigin.x, y: Self.mainButtonOrigin.y)
-
-                        if let size = strokeSizeBinding {
-                            StrokeSizePicker(
-                                size: size,
-                                color: selectedTool == .eraser ? nil
-                                    : (selectedTool == .pencil ? pencilColor : brushColor),
-                                toolName: selectedTool == .eraser ? "Eraser"
-                                    : (selectedTool == .pencil ? "Pencil" : "Brush")
-                            )
-                            .place(x: Self.paperFrame.maxX - StrokeSizePicker.width, y: Self.mainButtonOrigin.y)
-                            .transition(.opacity)
-                        }
-
-                        if showingSaved {
-                            SavedBadge()
-                                .place(x: Self.paperFrame.midX - SavedBadge.width / 2, y: Self.mainButtonOrigin.y)
-                                .transition(.opacity)
-                        }
-
-                        toolRail
-                            .frame(width: 120, height: Design.screenSize.height)
-                            .place(x: 1040, y: 0)
                     }
                     .designScaled(scale)
                 }
 
                 // 6. Popups cover the whole display, not just the design area.
-                if let tool = colorPopupTool {
-                    BrushColorWheel(
-                        title: tool == .fill ? "Fill color" : (tool == .pencil ? "Pencil color" : "Brush color"),
-                        color: tool == .fill ? fillColor : (tool == .pencil ? pencilColor : brushColor),
-                        scale: scale
-                    ) {
-                        setColorPopup(nil)
-                    } onPick: { color in
-                        switch tool {
-                        case .fill: fillColor = color
-                        case .pencil: pencilColor = color
-                        default: brushColor = color
-                        }
-                        setColorPopup(nil)
-                    }
-                    .transition(.opacity)
-                }
-
-                if showingShapePicker {
-                    ShapePicker(scale: scale) {
-                        setShapePicker(shown: false)
-                    } onPick: { kind in
-                        addShape(kind)
-                        setShapePicker(shown: false)
-                    }
-                    .transition(.opacity)
-                }
-
-                if let words = wordsBeingTyped {
-                    TextEntryPopup(
-                        words: words,
-                        canRemove: textItems.contains { $0.id == words.id },
-                        scale: scale
-                    ) {
-                        setTextEntry(nil)
-                    } onDone: { text, color, size in
-                        finishTyping(words, text: text, color: color, size: size)
-                    }
-                    .transition(.opacity)
-                }
-
-                if showingMoodPicker {
-                    MoodPicker(moods: selectedMoods, scale: scale) {
-                        setMoodPicker(shown: false)
-                    } onConfirm: { moods in
-                        selectedMoods = moods
-                        setMoodPicker(shown: false)
-                    }
-                    .transition(.opacity)
-                }
-
-                if showingTimeWarning {
-                    TimeWarningPopup(minutesLeft: minutesLeft, scale: scale) {
-                        withAnimation(.easeOut(duration: 0.2)) { showingTimeWarning = false }
-                    }
-                    .transition(.opacity)
-                }
-
-                // Time's up or bedtime: a grown-up unlocks 15 more minutes.
-                if let lock {
-                    PasswordGate(purpose: lock == .bedtime ? .bedtime : .timeUp, scale: scale) {
-                        onGoToMain()
-                    } onSuccess: {
-                        unlockDrawing()
-                    }
-                    .transition(.opacity)
-                }
+                popups(scale: scale)
             }
         }
         .onAppear(perform: startDrawing)
@@ -300,6 +222,125 @@ struct SketchpadView: View {
         }
         .task(id: scenePhase) {
             await countDrawingTime()
+        }
+    }
+
+    // MARK: - Controls
+
+    /// iPad: Main (or My Stories) above the paper, the size picker and
+    /// "Saved" beside it, the tool rail on the right.
+    private var padControls: some View {
+        ZStack(alignment: .topLeading) {
+            Group {
+                if editing != nil {
+                    PillButton(title: "My Stories", icon: .chevronLeft, action: onGoToMain)
+                        .accessibilityLabel("Back to My Stories")
+                } else {
+                    PillButton(title: "Main", icon: .home, action: onGoToMain)
+                        .accessibilityLabel("Main page")
+                }
+            }
+            .place(x: Self.mainButtonOrigin.x, y: Self.mainButtonOrigin.y)
+
+            if let size = strokeSizeBinding {
+                StrokeSizePicker(size: size, color: strokeSizeColor, toolName: strokeToolName)
+                    .place(x: Self.paperFrame.maxX - StrokeSizePicker.width, y: Self.mainButtonOrigin.y)
+                    .transition(.opacity)
+            }
+
+            if showingSaved {
+                SavedBadge()
+                    .place(x: Self.paperFrame.midX - SavedBadge.width / 2, y: Self.mainButtonOrigin.y)
+                    .transition(.opacity)
+            }
+
+            toolRail
+                .frame(width: 120, height: Design.screenSize.height)
+                .place(x: 1040, y: 0)
+        }
+    }
+
+    /// The dots' color in the size picker: the tool's color, none for the eraser.
+    private var strokeSizeColor: Color? {
+        selectedTool == .eraser ? nil : (selectedTool == .pencil ? pencilColor : brushColor)
+    }
+
+    private var strokeToolName: String {
+        selectedTool == .eraser ? "Eraser" : (selectedTool == .pencil ? "Pencil" : "Brush")
+    }
+
+    // MARK: - Popups
+
+    @ViewBuilder
+    private func popups(scale: CGFloat) -> some View {
+        if let tool = colorPopupTool {
+            BrushColorWheel(
+                title: tool == .fill ? "Fill color" : (tool == .pencil ? "Pencil color" : "Brush color"),
+                color: tool == .fill ? fillColor : (tool == .pencil ? pencilColor : brushColor),
+                scale: scale,
+                pointingAt: Self.phoneToolCenter(tool)
+            ) {
+                setColorPopup(nil)
+            } onPick: { color in
+                switch tool {
+                case .fill: fillColor = color
+                case .pencil: pencilColor = color
+                default: brushColor = color
+                }
+                setColorPopup(nil)
+            }
+            .transition(.opacity)
+        }
+
+        if showingShapePicker {
+            ShapePicker(scale: scale, pointingAt: Self.phoneToolCenter(.shapes)) {
+                setShapePicker(shown: false)
+            } onPick: { kind in
+                addShape(kind)
+                setShapePicker(shown: false)
+            }
+            .transition(.opacity)
+        }
+
+        if let words = wordsBeingTyped {
+            TextEntryPopup(
+                words: words,
+                canRemove: textItems.contains { $0.id == words.id },
+                scale: scale,
+                pointingAt: Self.phoneToolCenter(.text)
+            ) {
+                setTextEntry(nil)
+            } onDone: { text, color, size in
+                finishTyping(words, text: text, color: color, size: size)
+            }
+            .transition(.opacity)
+        }
+
+        if showingMoodPicker {
+            MoodPicker(moods: selectedMoods, scale: scale) {
+                setMoodPicker(shown: false)
+            } onConfirm: { moods in
+                selectedMoods = moods
+                setMoodPicker(shown: false)
+            }
+            .transition(.opacity)
+        }
+
+        if showingTimeWarning {
+            TimeWarningPopup(minutesLeft: minutesLeft, scale: scale) {
+                withAnimation(.easeOut(duration: 0.2)) { showingTimeWarning = false }
+            }
+            .transition(.opacity)
+        }
+
+        // Time's up or bedtime: a grown-up unlocks 15 more minutes.
+        if let lock {
+            PasswordGate(purpose: lock == .bedtime ? .bedtime : .timeUp, scale: scale) {
+                onGoToMain()
+            } onSuccess: {
+                unlockDrawing()
+            }
+            .transition(.opacity)
         }
     }
 
@@ -585,15 +626,20 @@ struct SketchpadView: View {
             .accessibilityHidden(true)
     }
 
-    /// The paper's inner box, where the drawing goes. The drawing, words and
-    /// coloring page are all measured in its points.
-    private static var pageSize: CGSize {
-        paperFrame.insetBy(dx: paperBorder, dy: paperBorder).size
+    /// The paper's inner box, where the drawing goes, in page points. The
+    /// drawing, words and coloring page are all measured in these, on every
+    /// device, so a story looks the same wherever it's opened.
+    private static let pageSize = CGSize(width: 992, height: 702)
+
+    /// Design points per page point: 1 on iPad, where the paper's inner box
+    /// is the page; less on iPhone, where the paper is smaller.
+    private static var pageFactor: CGFloat {
+        (paperFrame.width - paperBorder * 2) / pageSize.width
     }
 
     private func drawingCanvas(scale: CGFloat) -> some View {
         onPage(scale: scale) {
-            DrawingCanvas(canvasView: canvasView, tool: pencilKitTool, zoom: scale) {
+            DrawingCanvas(canvasView: canvasView, tool: pencilKitTool, zoom: scale * Self.pageFactor) {
                 drawingVersion += 1
             }
         }
@@ -649,26 +695,28 @@ struct SketchpadView: View {
             // The spiral art has 14 coils for a 776-tall page; 13 fit this one.
             // Nudged down 10 pt so the 14th is fully clipped and the rest sit
             // roughly centered on the paper's edge.
+            // Smaller on iPhone, with the paper.
+            let k = Self.pageFactor
             Image(.spiralBinding)
                 .resizable()
-                .frame(width: 70, height: 776)
-                .offset(y: 10)
-                .frame(width: 70, height: paper.height, alignment: .top)
+                .frame(width: 70 * k, height: 776 * k)
+                .offset(y: 10 * k)
+                .frame(width: 70 * k, height: paper.height, alignment: .top)
                 .clipped()
-                .place(x: 4, y: paper.minY)
+                .place(x: paper.minX - 18 * k, y: paper.minY)
 
             // Washi tape: orange over the top edge, sky blue over the right edge.
             RoundedRectangle(cornerRadius: 3)
                 .fill(Color.orange500.opacity(0.6))
-                .frame(width: 120, height: 32)
+                .frame(width: 120 * k, height: 32 * k)
                 .rotationEffect(.degrees(6))
-                .place(x: paper.maxX - 70 - 120, y: paper.minY - 16)
+                .place(x: paper.maxX - (70 + 120) * k, y: paper.minY - 16 * k)
 
             RoundedRectangle(cornerRadius: 3)
                 .fill(Color.sky300.opacity(0.75))
-                .frame(width: 100, height: 30)
+                .frame(width: 100 * k, height: 30 * k)
                 .rotationEffect(.degrees(-58))
-                .place(x: paper.maxX + 22 - 100, y: paper.maxY - 60 - 30)
+                .place(x: paper.maxX + (22 - 100) * k, y: paper.maxY - (60 + 30) * k)
         }
         .accessibilityHidden(true)
         .allowsHitTesting(false)
@@ -676,116 +724,249 @@ struct SketchpadView: View {
 
     // MARK: - Tool rail
 
+    /// iPad: undo and redo, the six tools, Moods and Save, down the right.
     private var toolRail: some View {
         VStack(spacing: 14) {
             HStack(spacing: 10) {
-                ToolButton(
-                    title: "Undo", showsTitle: false, size: 54,
-                    shape: .percent([48, 52, 46, 54], [54, 46, 52, 48]), tilt: -4
-                ) {
-                    icon(.undo, size: 30)
-                } action: {
-                    canvasView.undoManager?.undo()
-                }
-
-                ToolButton(
-                    title: "Redo", showsTitle: false, size: 54,
-                    shape: .percent([52, 48, 54, 46], [46, 54, 48, 52]), tilt: 4
-                ) {
-                    icon(.redo, size: 30)
-                } action: {
-                    canvasView.undoManager?.redo()
-                }
+                undoButton(size: 54)
+                redoButton(size: 54)
             }
 
             VStack(spacing: 7) {
-                ToolButton(
-                    title: "Text",
-                    shape: .percent([48, 52, 46, 54], [54, 46, 52, 48]), tilt: -3,
-                    look: look(for: .text)
-                ) {
-                    TextToolIcon(size: 38)
-                } action: {
-                    // Every tap adds new words; tap words on the page to change them.
-                    selectedTool = .text
-                    startNewWords()
-                }
-
-                ToolButton(
-                    title: "Fill",
-                    shape: .percent([52, 48, 54, 46], [46, 54, 48, 52]), tilt: 3,
-                    look: look(for: .fill)
-                ) {
-                    FillToolIcon(color: fillColor, size: 38)
-                } action: {
-                    selectedTool = .fill
-                    setColorPopup(.fill)
-                }
-
-                ToolButton(
-                    title: "Brush",
-                    shape: .percent([46, 54, 50, 50], [52, 48, 54, 46]), tilt: -2,
-                    look: look(for: .brush)
-                ) {
-                    BrushToolIcon(color: brushColor, size: 38)
-                } action: {
-                    selectedTool = .brush
-                    setColorPopup(.brush)
-                }
-
-                ToolButton(
-                    title: "Pencil",
-                    shape: .percent([50, 46, 54, 50], [48, 54, 46, 52]), tilt: 2,
-                    look: look(for: .pencil)
-                ) {
-                    PencilToolIcon(color: pencilColor, size: 38)
-                } action: {
-                    selectedTool = .pencil
-                    setColorPopup(.pencil)
-                }
-
-                ToolButton(
-                    title: "Eraser",
-                    shape: .percent([50, 46, 54, 50], [48, 54, 46, 52]), tilt: 4,
-                    look: look(for: .eraser)
-                ) {
-                    icon(.toolEraser, size: 38)
-                } action: {
-                    selectedTool = .eraser
-                }
-
-                ToolButton(
-                    title: "Shapes",
-                    shape: .percent([54, 46, 48, 52], [50, 52, 48, 50]), tilt: -4,
-                    look: look(for: .shapes)
-                ) {
-                    icon(.toolShapes, size: 38)
-                } action: {
-                    selectedTool = .shapes
-                    setShapePicker(shown: true)
+                ForEach(Self.toolOrder, id: \.self) { tool in
+                    toolButton(tool)
                 }
             }
 
+            moodsButton(size: 70)
+            saveButton(size: 64)
+        }
+    }
+
+    /// The tools in the rail, top to bottom (in pairs on iPhone).
+    private static let toolOrder: [Tool] = [.text, .fill, .brush, .pencil, .eraser, .shapes]
+
+    // MARK: - iPhone rails (page 3 of the iPhone design)
+
+    private static let phoneRailTop: CGFloat = 21
+    private static let phoneRailHeight: CGFloat = 550
+    private static let phoneLeftRail = CGRect(x: 97, y: phoneRailTop, width: 78, height: phoneRailHeight)
+    private static let phoneRightRail = CGRect(x: 1040, y: phoneRailTop, width: 170, height: phoneRailHeight)
+    /// The two columns of tools in the right rail, and its three rows.
+    private static let phoneToolColumns: [CGFloat] = [1089, 1161]
+    private static let phoneToolRows: [CGFloat] = [72, 178, 282]
+
+    /// iPhone: where a tool's popup points, in design points (just left of
+    /// the right rail, level with the tool). Nil on iPad.
+    private static func phoneToolCenter(_ tool: Tool) -> CGPoint? {
+        guard Design.isPhone, let index = toolOrder.firstIndex(of: tool) else { return nil }
+        return CGPoint(x: phoneRightRail.minX - 2, y: phoneToolRows[index / 2])
+    }
+
+    /// iPhone: Main, undo, redo and the size dots on the left; the tools,
+    /// Moods and Save on the right; "Draw your day, any way!" on an empty page.
+    private var phoneControls: some View {
+        ZStack(alignment: .topLeading) {
+            if coloringPage == nil && drawingVersion >= 0 && isPageEmpty {
+                Text("Draw your day, any way!")
+                    .font(.rounded(26, .bold))
+                    .foregroundStyle(Color.inkMuted)
+                    .frame(width: Self.paperFrame.width)
+                    .place(x: Self.paperFrame.minX, y: Self.paperFrame.midY - 50)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+
+            phoneLeftRail
+                .frame(width: Self.phoneLeftRail.width, height: Self.phoneLeftRail.height)
+                .background(PhoneRailPanel())
+                .place(x: Self.phoneLeftRail.minX, y: Self.phoneLeftRail.minY)
+
+            phoneRightRail
+                .frame(width: Self.phoneRightRail.width, height: Self.phoneRightRail.height)
+                .background(PhoneRailPanel())
+                .place(x: Self.phoneRightRail.minX, y: Self.phoneRightRail.minY)
+
+            if showingSaved {
+                SavedBadge()
+                    .place(x: Self.paperFrame.midX - SavedBadge.width / 2, y: Self.paperFrame.minY + 20)
+                    .transition(.opacity)
+            }
+        }
+    }
+
+    private var phoneLeftRail: some View {
+        VStack(spacing: 14) {
             ToolButton(
-                title: "Moods", size: 70,
-                shape: .percent([50, 46, 52, 48], [46, 52, 48, 54]), tilt: -3,
-                look: .moods
+                title: editing != nil ? "Back" : "Main", size: 60,
+                shape: .percent([48, 52, 46, 54], [54, 46, 52, 48]), tilt: 0
             ) {
-                icon(.moodsButtonFace, size: 50)
+                icon(editing != nil ? .chevronLeft : .home, size: 28)
             } action: {
-                setMoodPicker(shown: true)
+                onGoToMain()
             }
+            .accessibilityLabel(editing != nil ? "Back to My Stories" : "Main page")
 
-            // Saves to My Stories. Saving again updates the same story.
-            ToolButton(
-                title: "Save",
-                shape: .percent([48, 52, 52, 48], [54, 48, 52, 46]), tilt: 3,
-                look: .action
-            ) {
-                icon(.toolSave, size: 38)
-            } action: {
-                saveAndConfirm()
+            PhoneRailDivider()
+            undoButton(size: 60)
+            redoButton(size: 60)
+            PhoneRailDivider()
+
+            if let size = strokeSizeBinding {
+                StrokeSizeColumn(size: size, color: strokeSizeColor, toolName: strokeToolName)
+                    .transition(.opacity)
             }
+            Spacer(minLength: 0)
+        }
+        .padding(.top, 18)
+    }
+
+    private var phoneRightRail: some View {
+        VStack(spacing: 0) {
+            Grid(horizontalSpacing: 6, verticalSpacing: 12) {
+                ForEach(0..<3, id: \.self) { row in
+                    GridRow {
+                        toolButton(Self.toolOrder[row * 2], size: 60)
+                        toolButton(Self.toolOrder[row * 2 + 1], size: 60)
+                    }
+                }
+            }
+            .padding(.top, 18)
+
+            PhoneRailDivider(width: 120)
+                .padding(.top, 22)
+
+            Spacer(minLength: 0)
+
+            HStack(spacing: 6) {
+                moodsButton(size: 60)
+                saveButton(size: 60)
+            }
+            .padding(.bottom, 14)
+        }
+    }
+
+    // MARK: - Buttons
+
+    private func undoButton(size: CGFloat) -> some View {
+        ToolButton(
+            title: "Undo", showsTitle: false, size: size,
+            shape: .percent([48, 52, 46, 54], [54, 46, 52, 48]), tilt: -4
+        ) {
+            icon(.undo, size: 30 * size / 54)
+        } action: {
+            canvasView.undoManager?.undo()
+        }
+    }
+
+    private func redoButton(size: CGFloat) -> some View {
+        ToolButton(
+            title: "Redo", showsTitle: false, size: size,
+            shape: .percent([52, 48, 54, 46], [46, 54, 48, 52]), tilt: 4
+        ) {
+            icon(.redo, size: 30 * size / 54)
+        } action: {
+            canvasView.undoManager?.redo()
+        }
+    }
+
+    /// One of the six drawing tools. Tapping it picks it, and opens its
+    /// popup where it has one.
+    @ViewBuilder
+    private func toolButton(_ tool: Tool, size: CGFloat = 64) -> some View {
+        let art = 38 * size / 64
+        switch tool {
+        case .text:
+            ToolButton(
+                title: "Text", size: size,
+                shape: .percent([48, 52, 46, 54], [54, 46, 52, 48]), tilt: -3,
+                look: look(for: .text)
+            ) {
+                TextToolIcon(size: art)
+            } action: {
+                // Every tap adds new words; tap words on the page to change them.
+                selectedTool = .text
+                startNewWords()
+            }
+        case .fill:
+            ToolButton(
+                title: "Fill", size: size,
+                shape: .percent([52, 48, 54, 46], [46, 54, 48, 52]), tilt: 3,
+                look: look(for: .fill)
+            ) {
+                FillToolIcon(color: fillColor, size: art)
+            } action: {
+                selectedTool = .fill
+                setColorPopup(.fill)
+            }
+        case .brush:
+            ToolButton(
+                title: "Brush", size: size,
+                shape: .percent([46, 54, 50, 50], [52, 48, 54, 46]), tilt: -2,
+                look: look(for: .brush)
+            ) {
+                BrushToolIcon(color: brushColor, size: art)
+            } action: {
+                selectedTool = .brush
+                setColorPopup(.brush)
+            }
+        case .pencil:
+            ToolButton(
+                title: "Pencil", size: size,
+                shape: .percent([50, 46, 54, 50], [48, 54, 46, 52]), tilt: 2,
+                look: look(for: .pencil)
+            ) {
+                PencilToolIcon(color: pencilColor, size: art)
+            } action: {
+                selectedTool = .pencil
+                setColorPopup(.pencil)
+            }
+        case .eraser:
+            ToolButton(
+                title: "Eraser", size: size,
+                shape: .percent([50, 46, 54, 50], [48, 54, 46, 52]), tilt: 4,
+                look: look(for: .eraser)
+            ) {
+                icon(.toolEraser, size: art)
+            } action: {
+                selectedTool = .eraser
+            }
+        case .shapes:
+            ToolButton(
+                title: "Shapes", size: size,
+                shape: .percent([54, 46, 48, 52], [50, 52, 48, 50]), tilt: -4,
+                look: look(for: .shapes)
+            ) {
+                icon(.toolShapes, size: art)
+            } action: {
+                selectedTool = .shapes
+                setShapePicker(shown: true)
+            }
+        }
+    }
+
+    private func moodsButton(size: CGFloat) -> some View {
+        ToolButton(
+            title: "Moods", size: size,
+            shape: .percent([50, 46, 52, 48], [46, 52, 48, 54]), tilt: -3,
+            look: .moods
+        ) {
+            icon(.moodsButtonFace, size: 50 * size / 70)
+        } action: {
+            setMoodPicker(shown: true)
+        }
+    }
+
+    /// Saves to My Stories. Saving again updates the same story.
+    private func saveButton(size: CGFloat) -> some View {
+        ToolButton(
+            title: "Save", size: size,
+            shape: .percent([48, 52, 52, 48], [54, 48, 52, 46]), tilt: 3,
+            look: .action
+        ) {
+            icon(.toolSave, size: 38 * size / 64)
+        } action: {
+            saveAndConfirm()
         }
     }
 
@@ -837,13 +1018,14 @@ struct SketchpadView: View {
                     .resizable()
                     .frame(width: size.width, height: size.height)
             }
+            PageShapesArtLayer(shapes: shapes.filter(\.behind), pageSize: size, scale: 1)
             Image(uiImage: drawing)
                 .resizable()
                 .frame(width: size.width, height: size.height)
             if let coloringPage {
                 ColoringPageInk(page: coloringPage, scale: 1)
             }
-            PageShapesLayer(shapes: shapes, selectedID: .constant(nil), isEditing: false, pageSize: size, scale: 1)
+            PageShapesArtLayer(shapes: shapes.filter { !$0.behind }, pageSize: size, scale: 1)
             PageWordsLayer(items: .constant(textItems), isEditing: false, pageSize: size, scale: 1)
         }
         // Top-left, like the page on screen: the coloring page is taller
@@ -855,6 +1037,30 @@ struct SketchpadView: View {
         let renderer = ImageRenderer(content: picture)
         renderer.scale = scale
         return renderer.uiImage?.pngData()
+    }
+}
+
+/// iPhone: the rounded panel behind each tool rail: a soft card with a
+/// sky-blue edge (page 3 of the iPhone design).
+private struct PhoneRailPanel: View {
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 39, style: .continuous)
+        shape
+            .fill(Color.surfaceSoft)
+            .overlay(shape.strokeBorder(Color.sky300, lineWidth: 3))
+            .accessibilityHidden(true)
+    }
+}
+
+/// iPhone: a short line between groups in a tool rail.
+private struct PhoneRailDivider: View {
+    var width: CGFloat = 44
+
+    var body: some View {
+        Capsule()
+            .fill(Color.divider)
+            .frame(width: width, height: 3)
+            .accessibilityHidden(true)
     }
 }
 
@@ -917,6 +1123,8 @@ struct BrushColorWheel: View {
     let color: Color
     /// The design scale, from `DesignScreen`.
     let scale: CGFloat
+    /// iPhone: the tool the popup points at. See `Popup.pointingAt`.
+    var pointingAt: CGPoint? = nil
     let onClose: () -> Void
     let onPick: (Color) -> Void
 
@@ -947,15 +1155,21 @@ struct BrushColorWheel: View {
         Crayon(name: "White", color: .white),
     ]
 
-    private let columns = Array(repeating: GridItem(.fixed(72), spacing: 20), count: 6)
+    /// A little tighter on iPhone (pages 13–15 of the iPhone design).
+    private static let cell: CGFloat = Design.isPhone ? 66 : 72
+    private static let gap: CGFloat = Design.isPhone ? 14 : 20
+    private let columns = Array(repeating: GridItem(.fixed(cell), spacing: gap), count: 6)
 
     var body: some View {
         Popup(
-            width: 640,
-            padding: EdgeInsets(top: 36, leading: 44, bottom: 40, trailing: 44),
-            scale: scale
+            width: Design.isPhone ? 570 : 640,
+            padding: Design.isPhone
+                ? EdgeInsets(top: 26, leading: 36, bottom: 32, trailing: 36)
+                : EdgeInsets(top: 36, leading: 44, bottom: 40, trailing: 44),
+            scale: scale,
+            pointingAt: pointingAt
         ) {
-            VStack(spacing: 26) {
+            VStack(spacing: Design.isPhone ? 20 : 26) {
                 HStack(spacing: 16) {
                     Text(title)
                         .font(.dialogTitle)
@@ -966,7 +1180,7 @@ struct BrushColorWheel: View {
                     PopupCloseButton(bordered: true, action: onClose)
                 }
 
-                LazyVGrid(columns: columns, spacing: 20) {
+                LazyVGrid(columns: columns, spacing: Self.gap) {
                     ForEach(Self.crayons) { crayon in
                         CrayonButton(crayon: crayon, isSelected: crayon.color == color) {
                             onPick(crayon.color)
@@ -990,8 +1204,8 @@ private struct CrayonButton: View {
             Circle()
                 .fill(crayon.color)
                 .overlay(Circle().strokeBorder(Color.outline, lineWidth: 3))
-                .frame(width: 60, height: 60)
-                .frame(width: 72, height: 72)
+                .frame(width: Design.isPhone ? 54 : 60, height: Design.isPhone ? 54 : 60)
+                .frame(width: Design.isPhone ? 66 : 72, height: Design.isPhone ? 66 : 72)
                 .overlay {
                     if isSelected {
                         Circle().strokeBorder(Color.orange500, lineWidth: 5)

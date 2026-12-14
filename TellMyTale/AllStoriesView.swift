@@ -21,8 +21,9 @@ struct AllStoriesView: View {
     /// The story open in the Sketchpad to be changed, by its place in `stories`.
     @State private var editingStory: Int?
 
-    private static let perSpread = 15
-    private static let perLeftPage = 9
+    /// iPhone pages are shorter: two rows of three on each page.
+    private static let perSpread = Design.isPhone ? 12 : 15
+    private static let perLeftPage = Design.isPhone ? 6 : 9
 
     var body: some View {
         // Stories are saved in order, so the list is already oldest first.
@@ -90,7 +91,9 @@ struct AllStoriesView: View {
                     }
                 }
             }
-            .padding(EdgeInsets(top: 18, leading: 30, bottom: 20, trailing: 30))
+            .padding(Design.isPhone
+                     ? EdgeInsets(top: 14, leading: 96, bottom: 14, trailing: 96)
+                     : EdgeInsets(top: 18, leading: 30, bottom: 20, trailing: 30))
             .designScaled(scale)
         }
     }
