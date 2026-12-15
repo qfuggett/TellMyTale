@@ -21,12 +21,14 @@ nonisolated struct PageShape: Identifiable, Codable, Equatable {
     var size: CGSize
     /// Set with the Fill tool. Until then the inside is see-through.
     var fillColor: Color.Resolved?
-    /// True after "Send to back": the shape sits under the child's drawing,
-    /// so they can draw over it. Optional, so stories saved before this
-    /// still load (with every shape in front).
+    /// True when the shape sits under the child's drawing, so they can draw
+    /// over it. New shapes start this way; "Bring to front" sets it to false.
+    /// Optional, so stories saved before shapes had layers still load (with
+    /// every shape in front, as they were saved).
     var isBehind: Bool? = nil
 
-    /// Under the drawing ("Send to back"), or on top of it (the default).
+    /// Under the drawing (new shapes, "Send to back"), or on top of it
+    /// ("Bring to front", and shapes from older stories).
     var behind: Bool { isBehind ?? false }
 
     static let lineWidth: CGFloat = 5
@@ -164,7 +166,7 @@ struct PageShapeArt: View {
     }
 }
 
-/// Shapes drawn under the child's drawing ("Send to back"), at `scale`
+/// Shapes drawn under the child's drawing (new ones, "Send to back"), at `scale`
 /// times page points. Only their art: touching them happens in
 /// `PageShapesLayer`, which sits on top.
 struct PageShapesArtLayer: View {

@@ -569,12 +569,15 @@ struct SketchpadView: View {
 
     /// Adds a shape in the middle of the page with its dragger showing. Each
     /// new one lands a little lower and to the right, so they don't stack.
+    /// It starts under the drawing, so brush and pencil strokes go on top of
+    /// it; "Bring to front" puts it over the drawing instead.
     private func addShape(_ kind: PageShape.Kind) {
         let nudge = CGFloat(shapes.count % 5) * 24
         let shape = PageShape(
             kind: kind,
             center: CGPoint(x: Self.pageSize.width / 2 + nudge, y: Self.pageSize.height / 2 + nudge),
-            size: kind.startSize
+            size: kind.startSize,
+            isBehind: true
         )
         changePage { shapes.append(shape) }
         selectedTool = .shapes
@@ -639,7 +642,8 @@ struct SketchpadView: View {
 
     private func drawingCanvas(scale: CGFloat) -> some View {
         onPage(scale: scale) {
-            DrawingCanvas(canvasView: canvasView, tool: pencilKitTool, zoom: scale * Self.pageFactor) {
+            DrawingCanvas(canvasView: canvasView, tool: pencilKitTool, pageSize: Self.pageSize,
+                          zoom: scale * Self.pageFactor) {
                 drawingVersion += 1
             }
         }

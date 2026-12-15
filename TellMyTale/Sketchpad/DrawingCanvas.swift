@@ -12,8 +12,10 @@ struct DrawingCanvas: UIViewRepresentable {
     /// Owned by the screen so it can undo, redo and (later) save the drawing.
     let canvasView: PKCanvasView
     let tool: any PKTool
-    /// Design scale of the screen. The canvas zooms by this much so the drawing
-    /// is always stored in page points (992 × 768) on every iPad size.
+    /// The page in page points (992 × 702). The child can draw on all of it.
+    let pageSize: CGSize
+    /// Screen points per page point. The canvas zooms by this much so the
+    /// drawing is always stored in page points on every iPad and iPhone.
     let zoom: CGFloat
     /// Called after every stroke is added, erased, undone or redone.
     var onDrawingChange: () -> Void = {}
@@ -59,9 +61,19 @@ struct DrawingCanvas: UIViewRepresentable {
     }
 
     private func applyZoom(to canvasView: PKCanvasView) {
-        guard zoom > 0, canvasView.zoomScale != zoom else { return }
-        canvasView.minimumZoomScale = zoom
-        canvasView.maximumZoomScale = zoom
-        canvasView.zoomScale = zoom
+        guard zoom > 0 else { return }
+        if canvasView.zoomScale != zoom {
+            canvasView.minimumZoomScale = zoom
+            canvasView.maximumZoomScale = zoom
+            canvasView.zoomScale = zoom
+        }
+        // PencilKit only takes strokes inside its content area. Left alone, that
+        // area shrinks with the zoom, so below 1× (every iPhone, smaller iPads)
+        // only the page's top-left corner could be drawn on. Make it the whole page.
+        let pageArea = CGSize(width: pageSize.width * zoom, height: pageSize.height * zoom)
+        if canvasView.contentSize != pageArea {
+            canvasView.contentSize = pageArea
+            canvasView.contentOffset = .zero
+        }
     }
 }
