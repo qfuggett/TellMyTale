@@ -21,6 +21,15 @@ nonisolated struct PageShape: Identifiable, Codable, Equatable {
     var size: CGSize
     /// Set with the Fill tool. Until then the inside is see-through.
     var fillColor: Color.Resolved?
+    /// True when the shape sits under the child's drawing, so they can draw
+    /// over it. New shapes start this way; "Bring to front" sets it to false.
+    /// Optional, so stories saved before shapes had layers still load (with
+    /// every shape in front, as they were saved).
+    var isBehind: Bool? = nil
+
+    /// Under the drawing (new shapes, "Send to back"), or on top of it
+    /// ("Bring to front", and shapes from older stories).
+    var behind: Bool { isBehind ?? false }
 
     static let lineWidth: CGFloat = 5
     static let smallestSide: CGFloat = 40
@@ -157,9 +166,32 @@ struct PageShapeArt: View {
     }
 }
 
+/// Shapes drawn under the child's drawing (new ones, "Send to back"), at `scale`
+/// times page points. Only their art: touching them happens in
+/// `PageShapesLayer`, which sits on top.
+struct PageShapesArtLayer: View {
+    let shapes: [PageShape]
+    let pageSize: CGSize
+    let scale: CGFloat
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            ForEach(shapes) { shape in
+                PageShapeArt(shape: shape, scale: scale)
+                    .position(x: shape.center.x * scale, y: shape.center.y * scale)
+            }
+        }
+        .frame(width: pageSize.width * scale, height: pageSize.height * scale, alignment: .topLeading)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
 /// The shapes on the page, drawn at `scale` times page points. With the
 /// Shapes tool: tap a shape to show its dragger, drag it to move it, and tap
-/// anywhere else to put the dragger away.
+/// anywhere else to put the dragger away. Shapes sent to the back are drawn
+/// by `PageShapesArtLayer` under the drawing; here they're only touchable
+/// (and drawn while a finger moves or resizes them).
 struct PageShapesLayer: View {
     let shapes: [PageShape]
     @Binding var selectedID: UUID?
@@ -170,6 +202,8 @@ struct PageShapesLayer: View {
     var onMove: (UUID, CGPoint) -> Void = { _, _ in }
     var onResize: (UUID, CGSize) -> Void = { _, _ in }
     var onRemove: (UUID) -> Void = { _ in }
+    /// "Send to back" or "Bring to front" on a shape.
+    var onChangeLayer: (UUID) -> Void = { _ in }
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -190,7 +224,8 @@ struct PageShapesLayer: View {
                     onSelect: { selectedID = shape.id },
                     onMove: { onMove(shape.id, $0) },
                     onResize: { onResize(shape.id, $0) },
-                    onRemove: { onRemove(shape.id) }
+                    onRemove: { onRemove(shape.id) },
+                    onChangeLayer: { onChangeLayer(shape.id) }
                 )
             }
         }
@@ -209,6 +244,7 @@ private struct EditableShape: View {
     let onMove: (CGPoint) -> Void
     let onResize: (CGSize) -> Void
     let onRemove: () -> Void
+    let onChangeLayer: () -> Void
 
     @GestureState private var moved: CGSize = .zero
     @GestureState private var growth: CGFloat = 1
@@ -227,8 +263,20 @@ private struct EditableShape: View {
         let half = CGSize(width: live.size.width * scale / 2 + margin,
                           height: live.size.height * scale / 2 + margin)
 
+        // A shape at the back is drawn under the drawing (PageShapesArtLayer);
+        // here it's only something to touch, unless a finger is moving it.
+        let isMoving = moved != .zero || growth != 1
+        let showsArt = !shape.behind || isMoving
+
         return ZStack(alignment: .topLeading) {
-            PageShapeArt(shape: live, scale: scale)
+            Group {
+                if showsArt {
+                    PageShapeArt(shape: live, scale: scale)
+                } else {
+                    Color.clear
+                        .frame(width: live.size.width * scale, height: live.size.height * scale)
+                }
+            }
                 .contentShape(PageShapeOutline(kind: shape.kind))
                 .onTapGesture(perform: onSelect)
                 .gesture(moveGesture)
@@ -251,8 +299,43 @@ private struct EditableShape: View {
 
                 removeButton
                     .position(onPage(CGPoint(x: center.x + half.width, y: center.y - half.height)))
+
+                // Under the shape, clear of the dragger; above it when the
+                // shape is near the bottom of the page.
+                let below = center.y + half.height + 50
+                layerButton
+                    .position(onPage(CGPoint(
+                        x: center.x,
+                        y: below + 24 <= pageSize.height * scale ? below : center.y - half.height - 50
+                    ), insetX: 95, insetY: 24))
             }
         }
+    }
+
+    /// "Send to back" while the shape covers the drawing, "Bring to front"
+    /// once it's under it.
+    private var layerButton: some View {
+        let toBack = !shape.behind
+        let pill = Capsule()
+
+        return Button(action: onChangeLayer) {
+            HStack(spacing: 8) {
+                LayerIcon(shapeOnTop: !toBack)
+                Text(toBack ? "Send to back" : "Bring to front")
+                    .font(.roundedFixed(16, .bold))
+                    .foregroundStyle(Color.navy900)
+                    .fixedSize()
+            }
+            .padding(.horizontal, 14)
+            .frame(height: 40)
+            .background(pill.fill(Color.white))
+            .overlay(pill.strokeBorder(Color.navy900, lineWidth: 3))
+            .background(pill.fill(Color.navy900).offset(y: 3))
+            .contentShape(pill)
+        }
+        .buttonStyle(PressFadeStyle())
+        .accessibilityLabel(toBack ? "Send \(shape.kind.name.lowercased()) to back" : "Bring \(shape.kind.name.lowercased()) to front")
+        .accessibilityHint(toBack ? "Lets you draw over it." : "Puts it on top of your drawing.")
     }
 
     private var moveGesture: some Gesture {
@@ -334,12 +417,41 @@ private struct EditableShape: View {
     }
 
     /// Keeps a button on the paper, so it can't be cut off at the edge.
-    private func onPage(_ point: CGPoint) -> CGPoint {
-        let inset = buttonSize / 2 + 4
+    /// Its center stays `insetX` from the sides and `insetY` from the top
+    /// and bottom (about half the button, plus a little).
+    private func onPage(_ point: CGPoint, insetX: CGFloat? = nil, insetY: CGFloat? = nil) -> CGPoint {
+        let insetX = insetX ?? buttonSize / 2 + 4
+        let insetY = insetY ?? buttonSize / 2 + 4
         return CGPoint(
-            x: min(max(point.x, inset), pageSize.width * scale - inset),
-            y: min(max(point.y, inset), pageSize.height * scale - inset)
+            x: min(max(point.x, insetX), pageSize.width * scale - insetX),
+            y: min(max(point.y, insetY), pageSize.height * scale - insetY)
         )
+    }
+}
+
+/// The Send to back / Bring to front icon: a pink square and a blue crayon
+/// line, with the line over the square when `shapeOnTop` is false.
+private struct LayerIcon: View {
+    let shapeOnTop: Bool
+
+    var body: some View {
+        ZStack {
+            if shapeOnTop { line }
+            RoundedRectangle(cornerRadius: 3)
+                .fill(Color(hex: 0xFF8FA3))
+                .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(Color.navy900, lineWidth: 2))
+                .frame(width: 16, height: 14)
+            if !shapeOnTop { line }
+        }
+        .frame(width: 24, height: 24)
+        .accessibilityHidden(true)
+    }
+
+    private var line: some View {
+        Capsule()
+            .fill(Color(hex: 0x3A86FF))
+            .frame(width: 24, height: 4)
+            .rotationEffect(.degrees(-30))
     }
 }
 
@@ -347,6 +459,8 @@ private struct EditableShape: View {
 struct ShapePicker: View {
     /// The design scale, from `DesignScreen`.
     let scale: CGFloat
+    /// iPhone: the tool the popup points at. See `Popup.pointingAt`.
+    var pointingAt: CGPoint? = nil
     let onClose: () -> Void
     let onPick: (PageShape.Kind) -> Void
 
@@ -356,7 +470,8 @@ struct ShapePicker: View {
         Popup(
             width: 680,
             padding: EdgeInsets(top: 36, leading: 44, bottom: 40, trailing: 44),
-            scale: scale
+            scale: scale,
+            pointingAt: pointingAt
         ) {
             VStack(spacing: 26) {
                 HStack(spacing: 16) {

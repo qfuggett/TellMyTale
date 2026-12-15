@@ -40,7 +40,9 @@ struct StoryDetailView: View {
                             canStep: index + 1 < stories.count) { index += 1 }
                 }
             }
-            .padding(EdgeInsets(top: 18, leading: 30, bottom: 20, trailing: 30))
+            .padding(Design.isPhone
+                     ? EdgeInsets(top: 14, leading: 96, bottom: 14, trailing: 96)
+                     : EdgeInsets(top: 18, leading: 30, bottom: 20, trailing: 30))
             .designScaled(scale)
         }
     }
@@ -80,7 +82,7 @@ private struct DayPage: View {
     var body: some View {
         let isLeft = side == .left
 
-        VStack(spacing: 20) {
+        VStack(spacing: Design.isPhone ? 10 : 20) {
             HStack(spacing: 12) {
                 Text(story.longDay)
                     .font(.pageTitle)
@@ -95,9 +97,10 @@ private struct DayPage: View {
                 }
             }
 
-            StoryPicture(story: story, height: 330, cornerRadius: 4)
+            // Smaller on iPhone, where the book is shorter.
+            StoryPicture(story: story, height: Design.isPhone ? 200 : 330, cornerRadius: 4)
                 .padding(EdgeInsets(top: 12, leading: 12, bottom: 10, trailing: 12))
-                .frame(width: 456)
+                .frame(width: Design.isPhone ? 300 : 456)
                 .background(
                     RoundedRectangle(cornerRadius: 6)
                         .fill(Color.white)

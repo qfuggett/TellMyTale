@@ -46,6 +46,8 @@ struct PasswordGate: View {
 
     private let biometry = ParentAuth.biometry
     private static let maxWrongTries = 5
+    /// A keypad key: a little bigger on iPhone (page 5 of the iPhone design).
+    static let keySize: CGFloat = Design.isPhone ? 80 : 72
 
     init(
         purpose: Purpose,
@@ -61,6 +63,81 @@ struct PasswordGate: View {
     }
 
     var body: some View {
+        card
+            // A hardware keyboard can type the digits too.
+            .focusable()
+            .focused($hasKeyboardFocus)
+            .focusEffectDisabled()
+            .onKeyPress(characters: .decimalDigits, phases: .down) { key in
+                press(String(key.characters.prefix(1)))
+                return .handled
+            }
+            .onKeyPress(.delete, phases: .down) { _ in
+                deleteLast()
+                return .handled
+            }
+            .onKeyPress(.escape, phases: .down) { _ in
+                onCancel()
+                return .handled
+            }
+            .onAppear { hasKeyboardFocus = true }
+    }
+
+    @ViewBuilder
+    private var card: some View {
+        if Design.isPhone {
+            phoneCard
+        } else {
+            padCard
+        }
+    }
+
+    /// iPhone (page 5 of the iPhone design): the lock, words and dots on
+    /// the left, the keypad on the right, so it fits the short screen.
+    private var phoneCard: some View {
+        Popup(
+            width: 880,
+            padding: EdgeInsets(top: 34, leading: 40, bottom: 26, trailing: 84),
+            scale: scale
+        ) {
+            HStack(alignment: .center, spacing: 36) {
+                VStack(spacing: 0) {
+                    lockBadge
+
+                    Text("Grown-ups only")
+                        .font(.rounded(34, .heavy))
+                        .foregroundStyle(Color.ink)
+                        .multilineTextAlignment(.center)
+                        .padding(.top, 18)
+                        .accessibilityAddTraits(.isHeader)
+
+                    Text(problem ?? instruction)
+                        .font(.rounded(18, .semibold))
+                        .foregroundStyle(problem == nil ? Color.inkSecondary : Color.ink)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, 4)
+
+                    dots
+                        .modifier(Shake(amount: shakes))
+                        .padding(.top, 24)
+
+                    forgotPassword
+                        .padding(.top, 10)
+                }
+                .frame(maxWidth: .infinity)
+
+                keypad
+            }
+            .overlay(alignment: .topTrailing) {
+                PopupCloseButton(bordered: true, action: onCancel)
+                    .accessibilityLabel("Cancel")
+                    .offset(x: 70, y: -20)
+            }
+        }
+    }
+
+    private var padCard: some View {
         Popup(
             width: 516,
             padding: EdgeInsets(top: 32, leading: 40, bottom: 16, trailing: 40),
@@ -103,23 +180,6 @@ struct PasswordGate: View {
                     .offset(x: 20, y: -12)
             }
         }
-        // A hardware keyboard can type the digits too.
-        .focusable()
-        .focused($hasKeyboardFocus)
-        .focusEffectDisabled()
-        .onKeyPress(characters: .decimalDigits, phases: .down) { key in
-            press(String(key.characters.prefix(1)))
-            return .handled
-        }
-        .onKeyPress(.delete, phases: .down) { _ in
-            deleteLast()
-            return .handled
-        }
-        .onKeyPress(.escape, phases: .down) { _ in
-            onCancel()
-            return .handled
-        }
-        .onAppear { hasKeyboardFocus = true }
     }
 
     // MARK: - Text
@@ -215,7 +275,7 @@ struct PasswordGate: View {
             }
         } else {
             Color.clear
-                .frame(width: 72, height: 72)
+                .frame(width: Self.keySize, height: Self.keySize)
                 .accessibilityHidden(true)
         }
     }
@@ -230,7 +290,7 @@ struct PasswordGate: View {
             Image(systemName: symbol)
                 .font(.system(size: size, weight: .medium))
                 .foregroundStyle(Color.ink)
-                .frame(width: 72, height: 72)
+                .frame(width: Self.keySize, height: Self.keySize)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -350,7 +410,7 @@ struct PasswordGate: View {
                 problem = nil
                 step = .pickNew
             case .noPasscode:
-                problem = "To reset it, this iPad needs a passcode. Add one in Settings first."
+                problem = "To reset it, this \(Design.deviceName) needs a passcode. Add one in Settings first."
             case .cancelled:
                 break
             }
@@ -361,12 +421,14 @@ struct PasswordGate: View {
 /// A 72 pt round number key: sky-050 with a 3 pt navy edge (dark surface
 /// with a sky-blue edge in Dark Mode).
 private struct KeypadKeyStyle: ButtonStyle {
+    private static var keySize: CGFloat { PasswordGate.keySize }
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             // Grows with the text size, but stays inside the 72 pt key.
             .font(.rounded(30, .bold, maxScale: 1.5))
             .foregroundStyle(Color.ink)
-            .frame(width: 72, height: 72)
+            .frame(width: Self.keySize, height: Self.keySize)
             .background(Circle().fill(configuration.isPressed ? Color.selectedFill : Color.surfaceSoft))
             .overlay(Circle().strokeBorder(Color.outline, lineWidth: 3))
             .contentShape(Circle())

@@ -93,6 +93,35 @@ struct StrokeSizePicker: View {
     }
 }
 
+/// iPhone: "Size" over the three dots, small to big, stacked down the left
+/// tool rail (page 3 of the iPhone design).
+struct StrokeSizeColumn: View {
+    @Binding var size: StrokeSize
+    /// The tool's color, or nil for the eraser.
+    let color: Color?
+    /// "Brush", "Pencil" or "Eraser", for VoiceOver.
+    let toolName: String
+
+    var body: some View {
+        VStack(spacing: 14) {
+            Text("Size")
+                .font(.toolLabel)
+                .foregroundStyle(Color.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+                .accessibilityHidden(true)
+
+            ForEach(StrokeSize.allCases, id: \.self) { option in
+                SizeDot(option: option, color: color, isSelected: option == size) {
+                    size = option
+                }
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("\(toolName) size")
+    }
+}
+
 private struct SizeDot: View {
     let option: StrokeSize
     let color: Color?

@@ -27,7 +27,9 @@ struct StoryBook<Left: View, Right: View>: View {
             BookPage(side: .right) { right }
         }
         .padding(14)
-        .frame(width: 1120, height: 704)
+        // Shorter on iPhone, clear of the camera on the left (page 4 of the
+        // iPhone design).
+        .frame(width: Design.isPhone ? 1107 : 1120, height: Design.isPhone ? 476 : 704)
         .background(cover.fill(Color.navy900))
         // Page edges peeking out under the cover.
         .background {

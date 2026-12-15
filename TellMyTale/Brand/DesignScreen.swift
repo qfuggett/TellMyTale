@@ -98,3 +98,46 @@ struct DottedBackground: View {
         .accessibilityHidden(true)
     }
 }
+
+/// Lays its content out `1 / scale` times bigger than offered, then shrinks
+/// it by `scale`. A screen built for the iPad's sizes (like For Parents)
+/// then fits an iPhone the way the iPhone design draws it. Unlike
+/// `scaleEffect` alone, it takes up only the shrunk size, so scrolling and
+/// touches still line up.
+struct ZoomOut: Layout {
+    let scale: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let child = subviews.first else { return .zero }
+        let inner = ProposedViewSize(width: proposal.width.map { $0 / scale },
+                                     height: proposal.height.map { $0 / scale })
+        let size = child.sizeThatFits(inner)
+        return CGSize(width: size.width * scale, height: size.height * scale)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(
+            at: bounds.origin,
+            anchor: .topLeading,
+            proposal: ProposedViewSize(width: bounds.width / scale, height: bounds.height / scale)
+        )
+    }
+}
+
+extension View {
+    /// Shrinks this view by `scale` after laying it out that much bigger.
+    /// See `ZoomOut`.
+    func zoomedOut(_ scale: CGFloat) -> some View {
+        ZoomOut(scale: scale) {
+            self.scaleEffect(scale, anchor: .topLeading)
+        }
+    }
+}
+
+extension Design {
+    /// iPhone: how much to shrink a screen laid out in iPad points (For
+    /// Parents), so it matches the iPhone design. 1 on iPad.
+    static func phoneZoom(for width: CGFloat) -> CGFloat {
+        isPhone ? min(1, width / phoneScreenSize.width) : 1
+    }
+}

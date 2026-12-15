@@ -26,9 +26,9 @@ enum SetupGuide: String, Identifiable {
     var intro: String {
         switch self {
         case .guidedAccess:
-            "iPad's Guided Access locks the iPad to one app. Your child can't go home or switch apps until you end it."
+            "\(Design.deviceName)'s Guided Access locks the \(Design.deviceName) to one app. Your child can't go home or switch apps until you end it."
         case .doNotDisturb:
-            "iPad can turn on Do Not Disturb by itself whenever Tell My Tale opens, and turn it off again when it closes."
+            "\(Design.deviceName) can turn on Do Not Disturb by itself whenever Tell My Tale opens, and turn it off again when it closes."
         }
     }
 
@@ -38,7 +38,9 @@ enum SetupGuide: String, Identifiable {
             [
                 "Open Settings, then Accessibility, then Guided Access, and turn it on.",
                 "Tap Passcode Settings and set a Guided Access passcode.",
-                "Come back to Tell My Tale. Triple-click the top button (or the Home button), then tap Start.",
+                Design.isPhone
+                    ? "Come back to Tell My Tale. Triple-click the side button, then tap Start."
+                    : "Come back to Tell My Tale. Triple-click the top button (or the Home button), then tap Start.",
             ]
         case .doNotDisturb:
             [
@@ -55,7 +57,7 @@ enum SetupGuide: String, Identifiable {
         case .guidedAccess:
             "To end Guided Access, triple-click the same button and enter your passcode."
         case .doNotDisturb:
-            "For a quick break, you can also open Control Center and turn on Do Not Disturb before handing over the iPad."
+            "For a quick break, you can also open Control Center and turn on Do Not Disturb before handing over the \(Design.deviceName)."
         }
     }
 }

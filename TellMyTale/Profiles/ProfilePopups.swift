@@ -193,6 +193,54 @@ struct ProfileActionsPopup: View {
     let onDelete: () -> Void
 
     var body: some View {
+        if Design.isPhone {
+            phoneBody
+        } else {
+            padBody
+        }
+    }
+
+    /// iPhone (page 9 of the iPhone design): the child on the left, their
+    /// name and the buttons on the right.
+    private var phoneBody: some View {
+        Popup(
+            width: 660,
+            padding: EdgeInsets(top: 28, leading: 40, bottom: 32, trailing: 28),
+            scale: scale
+        ) {
+            HStack(alignment: .center, spacing: 36) {
+                Image(profile.character.art)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 130, height: 234)
+                    .accessibilityHidden(true)
+
+                VStack(spacing: 18) {
+                    Text(profile.hasName ? profile.name : "No name yet")
+                        .font(.dialogTitle)
+                        .foregroundStyle(Color.ink)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.6)
+                        .accessibilityAddTraits(.isHeader)
+                    if isCurrent {
+                        PrimaryButton(title: "Edit Profile", action: onEdit)
+                    } else {
+                        PrimaryButton(title: "Switch to Profile", action: onSwitch)
+                    }
+                    DeleteButton(title: "Delete Profile", action: onDelete)
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .padding(.top, 20)
+            .overlay(alignment: .topTrailing) {
+                PopupCloseButton(bordered: true, action: onClose)
+                    .offset(x: 4, y: -12)
+            }
+        }
+    }
+
+    private var padBody: some View {
         Popup(
             width: 520,
             padding: EdgeInsets(top: 24, leading: 36, bottom: 36, trailing: 24),

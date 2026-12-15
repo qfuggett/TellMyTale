@@ -185,6 +185,8 @@ private struct WrapWidth: Layout {
 struct TextEntryPopup: View {
     /// The design scale, from `DesignScreen`.
     let scale: CGFloat
+    /// iPhone: the Text tool, which the popup points at. See `Popup.pointingAt`.
+    let pointingAt: CGPoint?
     /// True when changing words already on the page, so they can be removed.
     let canRemove: Bool
     /// Closes the popup without changing anything.
@@ -201,9 +203,11 @@ struct TextEntryPopup: View {
         words: TextItem,
         canRemove: Bool,
         scale: CGFloat,
+        pointingAt: CGPoint? = nil,
         onClose: @escaping () -> Void,
         onDone: @escaping (String, Color.Resolved, TextSize) -> Void
     ) {
+        self.pointingAt = pointingAt
         _text = State(initialValue: words.text)
         _color = State(initialValue: words.color)
         _size = State(initialValue: words.size ?? .medium)
@@ -224,7 +228,8 @@ struct TextEntryPopup: View {
             width: 900,
             padding: EdgeInsets(top: 26, leading: 36, bottom: 30, trailing: 36),
             scale: scale,
-            top: 30
+            top: 30,
+            pointingAt: pointingAt
         ) {
             VStack(spacing: 20) {
                 HStack(spacing: 16) {
