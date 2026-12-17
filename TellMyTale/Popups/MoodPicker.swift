@@ -75,7 +75,8 @@ struct MoodPicker: View {
                 ? EdgeInsets(top: 22, leading: 40, bottom: 28, trailing: 40)
                 : EdgeInsets(top: 36, leading: 40, bottom: 40, trailing: 40),
             fill: .surfaceSoft,
-            scale: scale
+            scale: scale,
+            onTapOutside: onClose
         ) {
             VStack(spacing: Design.isPhone ? 14 : 26) {
                 HStack(spacing: 16) {

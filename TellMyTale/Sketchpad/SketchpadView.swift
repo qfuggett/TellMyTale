@@ -28,7 +28,7 @@ struct SketchpadView: View {
     /// Returns to the Main Page (or, when editing, to the story).
     var onGoToMain: () -> Void = {}
 
-    @State private var canvasView = PKCanvasView()
+    @State private var canvasView: PKCanvasView = PageCanvasView()
     /// Words typed on the page with the Text tool.
     @State private var textItems: [TextItem] = []
     /// The words in "Add your words": new ones, or ones already on the page.
@@ -51,6 +51,9 @@ struct SketchpadView: View {
     @State private var showingShapePicker = false
     /// Fill tool taps on the page, and the shapes on it.
     @State private var fills: [PageFill] = []
+    /// The Eraser swipe under the child's finger, clearing fill color as it
+    /// goes (page points). Saved into `fills` when the finger lifts.
+    @State private var liveErase: [CGPoint] = []
     @State private var shapes: [PageShape] = []
     /// The shape showing its dragger.
     @State private var selectedShapeID: UUID?
@@ -118,7 +121,9 @@ struct SketchpadView: View {
                             fills: fills,
                             regions: regions,
                             pageSize: Self.pageSize,
-                            scale: zoom
+                            scale: zoom,
+                            liveErase: liveErase,
+                            liveEraseWidth: eraserSize.width(for: .eraser)
                         )
                     }
                     .allowsHitTesting(false)
@@ -233,10 +238,10 @@ struct SketchpadView: View {
         ZStack(alignment: .topLeading) {
             Group {
                 if editing != nil {
-                    PillButton(title: "My Stories", icon: .chevronLeft, action: onGoToMain)
+                    PillButton(title: "My Stories", icon: .chevronLeft, action: saveAndLeave)
                         .accessibilityLabel("Back to My Stories")
                 } else {
-                    PillButton(title: "Main", icon: .home, action: onGoToMain)
+                    PillButton(title: "Main", icon: .home, action: saveAndLeave)
                         .accessibilityLabel("Main page")
                 }
             }
@@ -462,6 +467,13 @@ struct SketchpadView: View {
         return true
     }
 
+    /// Main (or Back to My Stories): saves first, so a drawing isn't lost if
+    /// the button is tapped by accident. An empty page isn't saved.
+    private func saveAndLeave() {
+        saveDrawing()
+        onGoToMain()
+    }
+
     /// The Save button: saves, then says so for a moment.
     private func saveAndConfirm() {
         guard saveDrawing() else { return }
@@ -528,12 +540,38 @@ struct SketchpadView: View {
         Task {
             guard let regions = await upToDateRegions(),
                   let area = regions.area(at: point) else { return }
+            // The area as it is right now is saved with the fill, so erasing
+            // a line later can't make the color spread. Earlier fills the
+            // new one covers completely are dropped, to keep stories small.
+            let earlier = fills
+            let (mask, covered) = await Task.detached(priority: .userInitiated) {
+                guard let mask = regions.areaMask(at: point) else { return (Data?.none, [PageFill]()) }
+                let covered = earlier.filter { old in
+                    guard !old.isErase, regions.area(at: old.point) == area else { return false }
+                    return old.areaMask.map { PageRegions.mask($0, isInside: mask) } ?? true
+                }
+                return (Optional(mask), covered)
+            }.value
+            guard let mask else { return }
             changePage {
-                // Only the last fill in an area shows, so drop earlier ones.
-                fills.removeAll { regions.area(at: $0.point) == area }
-                fills.append(PageFill(point: point, color: color))
+                fills.removeAll { covered.contains($0) }
+                fills.append(PageFill(point: point, color: color, areaMask: mask))
             }
         }
+    }
+
+    /// An Eraser swipe over fill color: shown as it goes, and saved (so Undo
+    /// can bring the color back) when the finger lifts. Swipes where nothing
+    /// is filled aren't saved.
+    private func eraseFill(_ path: [CGPoint], finished: Bool) {
+        guard finished else {
+            liveErase = path
+            return
+        }
+        liveErase = []
+        guard !path.isEmpty, fills.contains(where: { !$0.isErase }) else { return }
+        let width = eraserSize.width(for: .eraser)
+        changePage { fills.append(.erase(path, width: width)) }
     }
 
     /// The areas for the drawing as it is now, finding them again if a
@@ -642,8 +680,12 @@ struct SketchpadView: View {
 
     private func drawingCanvas(scale: CGFloat) -> some View {
         onPage(scale: scale) {
-            DrawingCanvas(canvasView: canvasView, tool: pencilKitTool, pageSize: Self.pageSize,
-                          zoom: scale * Self.pageFactor) {
+            DrawingCanvas(
+                canvasView: canvasView, tool: pencilKitTool, pageSize: Self.pageSize,
+                zoom: scale * Self.pageFactor,
+                isErasing: selectedTool == .eraser,
+                onEraseSwipe: eraseFill
+            ) {
                 drawingVersion += 1
             }
         }
@@ -807,7 +849,7 @@ struct SketchpadView: View {
             ) {
                 icon(editing != nil ? .chevronLeft : .home, size: 28)
             } action: {
-                onGoToMain()
+                saveAndLeave()
             }
             .accessibilityLabel(editing != nil ? "Back to My Stories" : "Main page")
 
@@ -1171,7 +1213,8 @@ struct BrushColorWheel: View {
                 ? EdgeInsets(top: 26, leading: 36, bottom: 32, trailing: 36)
                 : EdgeInsets(top: 36, leading: 44, bottom: 40, trailing: 44),
             scale: scale,
-            pointingAt: pointingAt
+            pointingAt: pointingAt,
+            onTapOutside: onClose
         ) {
             VStack(spacing: Design.isPhone ? 20 : 26) {
                 HStack(spacing: 16) {

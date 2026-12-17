@@ -24,6 +24,9 @@ struct Popup<Content: View>: View {
     /// sits just left of it, with a small arrow pointing at it, as in the
     /// iPhone design. Ignored on iPad, where popups are centered.
     var pointingAt: CGPoint? = nil
+    /// Called when the child taps outside the card, to close it. Nil keeps
+    /// the popup open until a button in it is used (the password, say).
+    var onTapOutside: (() -> Void)? = nil
     @ViewBuilder let content: Content
 
     private static var borderWidth: CGFloat { 4 }
@@ -45,6 +48,7 @@ struct Popup<Content: View>: View {
                 // underneath (the canvas included) reacts while the popup is up.
                 Color.scrim.opacity(0.5)
                     .contentShape(Rectangle())
+                    .onTapGesture { onTapOutside?() }
                     .accessibilityHidden(true)
 
                 if let arrow = placement.arrow {

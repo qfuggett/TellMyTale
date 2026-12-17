@@ -18,7 +18,8 @@ struct TimeWarningPopup: View {
         Popup(
             width: 560,
             padding: EdgeInsets(top: 36, leading: 44, bottom: 40, trailing: 44),
-            scale: scale
+            scale: scale,
+            onTapOutside: onDismiss
         ) {
             VStack(spacing: 22) {
                 Image(systemName: "timer")

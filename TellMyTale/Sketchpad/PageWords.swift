@@ -229,7 +229,9 @@ struct TextEntryPopup: View {
             padding: EdgeInsets(top: 26, leading: 36, bottom: 30, trailing: 36),
             scale: scale,
             top: 30,
-            pointingAt: pointingAt
+            pointingAt: pointingAt,
+            // Like Done, so typed words aren't lost.
+            onTapOutside: { finish() }
         ) {
             VStack(spacing: 20) {
                 HStack(spacing: 16) {

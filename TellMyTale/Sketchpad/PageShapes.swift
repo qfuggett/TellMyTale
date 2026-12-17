@@ -471,7 +471,8 @@ struct ShapePicker: View {
             width: 680,
             padding: EdgeInsets(top: 36, leading: 44, bottom: 40, trailing: 44),
             scale: scale,
-            pointingAt: pointingAt
+            pointingAt: pointingAt,
+            onTapOutside: onClose
         ) {
             VStack(spacing: 26) {
                 HStack(spacing: 16) {
