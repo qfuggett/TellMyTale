@@ -222,7 +222,9 @@ extension Story {
     }
 
     /// "Tuesday, November 25", or the title for stories without a date.
-    var longDay: String {
+    /// Nonisolated so the share sheet's file name (`BrandedDrawing`) can use it
+    /// off the main actor.
+    nonisolated var longDay: String {
         date?.formatted(.dateTime.weekday(.wide).month(.wide).day()) ?? title
     }
 
