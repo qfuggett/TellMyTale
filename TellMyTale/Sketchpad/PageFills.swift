@@ -253,7 +253,13 @@ nonisolated final class PageRegions: Sendable {
     /// The area at `point` as it is now, as a mask for `PageFill.areaMask`:
     /// white over the area and just under the lines around it (as a fill
     /// is painted), black elsewhere. Nil when there's no area there.
-    func areaMask(at point: CGPoint) -> Data? {
+    ///
+    /// `within`: when the child taps a color that's already there, the new
+    /// fill stays inside that earlier fill's area, even if a line around it
+    /// has since been erased (so recoloring a shape recolors just the shape).
+    /// `excluding`: other colors already on the page, which the new fill
+    /// never paints over, even if a gap now joins them to this area.
+    func areaMask(at point: CGPoint, within: Data? = nil, excluding: [Data] = []) -> Data? {
         guard let area = area(at: point) else { return nil }
         let width = width
         let height = height
@@ -280,7 +286,25 @@ nonisolated final class PageRegions: Sendable {
                 }
             }
         }
+
+        if let within, let limit = Self.grayPixels(within), limit.count == gray.count {
+            for i in 0..<gray.count where limit[i] <= 127 { gray[i] = 0 }
+        }
+        for other in excluding {
+            guard let taken = Self.grayPixels(other), taken.count == gray.count else { continue }
+            for i in 0..<gray.count where taken[i] > 127 { gray[i] = 0 }
+        }
+        guard gray.contains(where: { $0 > 127 }) else { return nil }
         return Self.png(gray: gray, width: width, height: height)
+    }
+
+    /// True when a fill's saved area `mask` covers `point` (page points).
+    static func mask(_ mask: Data, contains point: CGPoint) -> Bool {
+        guard let image = maskImage(mask) else { return false }
+        let x = Int(point.x * pixelsPerPoint), y = Int(point.y * pixelsPerPoint)
+        guard x >= 0, y >= 0, x < image.width, y < image.height,
+              let gray = grayPixels(mask) else { return false }
+        return gray[y * image.width + x] > 127
     }
 
     /// True when every white pixel of the mask `inner` is white in `outer`,

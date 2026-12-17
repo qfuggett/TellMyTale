@@ -545,7 +545,17 @@ struct SketchpadView: View {
             // new one covers completely are dropped, to keep stories small.
             let earlier = fills
             let (mask, covered) = await Task.detached(priority: .userInitiated) {
-                guard let mask = regions.areaMask(at: point) else { return (Data?.none, [PageFill]()) }
+                // Colors already on the page (with their saved areas). Tapping
+                // one recolors just its area; the others are never painted
+                // over, even where an erased line lets this area reach them.
+                let painted = earlier.filter { !$0.isErase && $0.areaMask != nil }
+                let tapped = painted.last { PageRegions.mask($0.areaMask!, contains: point) }
+                let others = painted.filter { fill in
+                    fill != tapped && !PageRegions.mask(fill.areaMask!, contains: point)
+                }
+                guard let mask = regions.areaMask(at: point, within: tapped?.areaMask,
+                                                  excluding: others.compactMap(\.areaMask))
+                else { return (Data?.none, [PageFill]()) }
                 let covered = earlier.filter { old in
                     guard !old.isErase, regions.area(at: old.point) == area else { return false }
                     return old.areaMask.map { PageRegions.mask($0, isInside: mask) } ?? true
