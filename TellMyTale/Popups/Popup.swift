@@ -39,6 +39,7 @@ struct Popup<Content: View>: View {
     @State private var keyboardTop: CGFloat?
 
     @PhoneLayout private var isPhone
+    @Environment(\.designScreenSize) private var designScreenSize
 
     var body: some View {
         GeometryReader { proxy in
@@ -130,7 +131,7 @@ struct Popup<Content: View>: View {
         guard let pointingAt, keyboard == 0 else {
             return Placement(scale: fitted, center: center)
         }
-        let designSize = Design.screenSize(isPhone: isPhone)
+        let designSize = designScreenSize ?? Design.screenSize(isPhone: isPhone)
         let canvas = CGSize(width: designSize.width * scale, height: designSize.height * scale)
         let tip = CGPoint(x: (screen.width - canvas.width) / 2 + pointingAt.x * scale,
                           y: (screen.height - canvas.height) / 2 + pointingAt.y * scale)

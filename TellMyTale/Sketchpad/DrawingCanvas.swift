@@ -30,6 +30,86 @@ final class PageCanvasView: PKCanvasView {
     }
 }
 
+/// Holds the canvas and scales it to fill the space it's given.
+///
+/// PencilKit draws the ink in tiles and rebuilds them whenever the canvas
+/// changes size or zoom. On iPhone Duo, folding or unfolding the phone does
+/// both at once, and PencilKit sometimes leaves a rebuilt tile empty: that
+/// part of the drawing stays missing (though it's still in the drawing) and
+/// new strokes there don't show either. So PencilKit's own size and zoom
+/// stay the same when the screen changes size, and the canvas is scaled to
+/// fit instead. They change only the first time the page is shown bigger
+/// than before, so the ink is drawn sharp rather than scaled up.
+final class PageCanvasHost: UIView {
+    let canvas: PKCanvasView
+    /// The page, in page points.
+    var pageSize: CGSize {
+        didSet { if pageSize != oldValue { setNeedsLayout() } }
+    }
+    /// Screen points per page point.
+    var zoom: CGFloat = 0 {
+        didSet { if zoom != oldValue { setNeedsLayout() } }
+    }
+
+    init(canvas: PKCanvasView, pageSize: CGSize) {
+        self.canvas = canvas
+        self.pageSize = pageSize
+        super.init(frame: .zero)
+        addSubview(canvas)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    /// Waits for a size change to settle before PencilKit draws sharper.
+    private var sharpen: Task<Void, Never>?
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard zoom > 0, pageSize.width > 0, pageSize.height > 0 else { return }
+        if canvas.bounds.size != pageArea(at: canvas.zoomScale) {
+            drawPage(at: zoom)
+        } else if zoom > canvas.zoomScale * 1.001 {
+            // Not while the screen is still changing size (PencilKit loses
+            // tiles that way): scale up for now, then draw sharp.
+            sharpen?.cancel()
+            sharpen = Task { [weak self] in
+                try? await Task.sleep(for: .milliseconds(500))
+                guard let self, !Task.isCancelled, self.zoom > self.canvas.zoomScale * 1.001 else { return }
+                self.drawPage(at: self.zoom)
+                self.setNeedsLayout()
+            }
+        }
+        // Scale the canvas from PencilKit's zoom to this one, pinned top-left.
+        let fit = zoom / canvas.zoomScale
+        canvas.transform = CGAffineTransform(scaleX: fit, y: fit)
+        canvas.center = CGPoint(x: pageSize.width * zoom / 2, y: pageSize.height * zoom / 2)
+    }
+
+    /// Has PencilKit draw the whole page at `zoom` canvas points per page point.
+    private func drawPage(at zoom: CGFloat) {
+        canvas.transform = .identity
+        canvas.minimumZoomScale = zoom
+        canvas.maximumZoomScale = zoom
+        canvas.zoomScale = zoom
+        canvas.bounds = CGRect(origin: .zero, size: pageArea(at: zoom))
+        // PencilKit only takes strokes inside its content area. Left alone, that
+        // area shrinks with the zoom, so below 1× (every iPhone, smaller iPads)
+        // only the page's top-left corner could be drawn on. Make it the whole page.
+        if let page = canvas as? PageCanvasView {
+            page.pageSize = pageSize
+            page.fitToPage()
+        } else {
+            canvas.contentSize = pageArea(at: zoom)
+            canvas.contentOffset = .zero
+        }
+    }
+
+    private func pageArea(at zoom: CGFloat) -> CGSize {
+        CGSize(width: pageSize.width * zoom, height: pageSize.height * zoom)
+    }
+}
+
 /// Follows one finger on the canvas without getting in PencilKit's way, so
 /// an Eraser swipe can also clear fill color (which isn't part of the
 /// PencilKit drawing).
@@ -129,7 +209,7 @@ struct DrawingCanvas: UIViewRepresentable {
         }
     }
 
-    func makeUIView(context: Context) -> PKCanvasView {
+    func makeUIView(context: Context) -> PageCanvasHost {
         canvasView.drawingPolicy = .anyInput   // kids draw with a finger, not just Apple Pencil
         canvasView.backgroundColor = .clear    // the paper underneath shows through
         canvasView.isOpaque = false
@@ -145,37 +225,17 @@ struct DrawingCanvas: UIViewRepresentable {
         canvasView.delegate = context.coordinator
         canvasView.addGestureRecognizer(context.coordinator.trail)
         context.coordinator.trail.isEnabled = isErasing
-        applyZoom(to: canvasView)
-        return canvasView
+        let host = PageCanvasHost(canvas: canvasView, pageSize: pageSize)
+        host.zoom = zoom
+        return host
     }
 
-    func updateUIView(_ canvasView: PKCanvasView, context: Context) {
+    func updateUIView(_ host: PageCanvasHost, context: Context) {
         context.coordinator.onDrawingChange = onDrawingChange
         context.coordinator.onEraseSwipe = onEraseSwipe
         context.coordinator.trail.isEnabled = isErasing
         canvasView.tool = tool
-        applyZoom(to: canvasView)
-    }
-
-    private func applyZoom(to canvasView: PKCanvasView) {
-        guard zoom > 0 else { return }
-        if canvasView.zoomScale != zoom {
-            canvasView.minimumZoomScale = zoom
-            canvasView.maximumZoomScale = zoom
-            canvasView.zoomScale = zoom
-        }
-        // PencilKit only takes strokes inside its content area. Left alone, that
-        // area shrinks with the zoom, so below 1× (every iPhone, smaller iPads)
-        // only the page's top-left corner could be drawn on. Make it the whole page.
-        let pageArea = CGSize(width: pageSize.width * zoom, height: pageSize.height * zoom)
-        if canvasView.contentSize != pageArea {
-            canvasView.contentSize = pageArea
-            canvasView.contentOffset = .zero
-        }
-        // And again after every layout, e.g. after turning the device.
-        if let page = canvasView as? PageCanvasView {
-            page.pageSize = pageSize
-            page.fitToPage()
-        }
+        host.pageSize = pageSize
+        host.zoom = zoom
     }
 }

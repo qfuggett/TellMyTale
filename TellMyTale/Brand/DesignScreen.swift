@@ -10,6 +10,9 @@
 import SwiftUI
 
 struct DesignScreen<Background: View, Content: View>: View {
+    /// The design size to lay the screen out at, when it isn't the usual
+    /// iPhone or iPad one (the Sketchpad on the iPhone Duo's cover screen).
+    var designSize: CGSize? = nil
     /// Draws the full-screen background. Receives the design scale.
     @ViewBuilder var background: (CGFloat) -> Background
     /// Draws the screen content. Receives the design scale.
@@ -19,10 +22,12 @@ struct DesignScreen<Background: View, Content: View>: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let scale = Design.scale(for: proxy.size, isPhone: isPhone)
+            let size = designSize ?? Design.screenSize(isPhone: isPhone)
+            let scale = min(proxy.size.width / size.width, proxy.size.height / size.height)
             ZStack {
                 background(scale)
                 content(scale)
+                    .environment(\.designScreenSize, designSize)
             }
             .frame(width: proxy.size.width, height: proxy.size.height)
         }
@@ -56,7 +61,8 @@ struct DesignScaleReader<Content: View>: View {
 }
 
 extension View {
-    /// Lays this view out at the design size (iPhone or iPad), then scales it by `scale`.
+    /// Lays this view out at the design size (iPhone, iPad, or the enclosing
+    /// `DesignScreen`'s), then scales it by `scale`.
     /// Positions inside use design points measured from the top-left.
     func designScaled(_ scale: CGFloat) -> some View {
         modifier(DesignScaled(scale: scale))
@@ -69,14 +75,21 @@ extension View {
     }
 }
 
-/// See `designScaled(_:)`. The design size follows `PhoneLayout`.
+extension EnvironmentValues {
+    /// The design size the enclosing `DesignScreen` was given, if any.
+    @Entry var designScreenSize: CGSize? = nil
+}
+
+/// See `designScaled(_:)`. The design size is the enclosing `DesignScreen`'s,
+/// or else follows `PhoneLayout`.
 private struct DesignScaled: ViewModifier {
     let scale: CGFloat
 
     @PhoneLayout private var isPhone
+    @Environment(\.designScreenSize) private var designScreenSize
 
     func body(content: Content) -> some View {
-        let size = Design.screenSize(isPhone: isPhone)
+        let size = designScreenSize ?? Design.screenSize(isPhone: isPhone)
         content
             .frame(width: size.width, height: size.height, alignment: .topLeading)
             .scaleEffect(scale, anchor: .topLeading)

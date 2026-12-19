@@ -83,13 +83,25 @@ struct SketchpadView: View {
     @Environment(DrawingTimeKeeper.self) private var drawingTime
     @Environment(\.scenePhase) private var scenePhase
     @PhoneLayout private var isPhone
+    /// The screen's size and safe area, for the cover layout. See `isCoverLayout`.
+    @State private var screen = ScreenSpace()
+
+    /// The iPhone Duo closed: an iPhone layout on a much squarer screen than
+    /// any iPhone's. The paper fills the height, with a rail standing beside
+    /// it on each side. (The open Duo uses the iPad layout.)
+    private var isCoverLayout: Bool {
+        let whole = screen.wholeSize
+        return isPhone && whole.width < whole.height * Self.coverMaxAspect
+    }
 
     // Layout, in design points. iPad: the Main button sits above the paper's
     // top-left corner; the paper fills the rest of the height. iPhone (page 3
     // of the iPhone design): a tool rail on each side and the paper between.
+    // iPhone Duo closed: the same, with the paper as tall as the screen.
     private static let mainButtonOrigin = CGPoint(x: 22, y: 16)
     private var paperFrame: CGRect {
-        isPhone
+        if isCoverLayout { return coverLayout.paper }
+        return isPhone
             ? CGRect(x: 239, y: 20, width: 784, height: 557)
             : CGRect(x: 22, y: 88, width: 1000, height: 710)
     }
@@ -97,7 +109,7 @@ struct SketchpadView: View {
     private static let paperBorder: CGFloat = 4
 
     var body: some View {
-        DesignScreen { scale in
+        DesignScreen(designSize: isCoverLayout ? Self.coverScreenSize : nil) { scale in
             DottedBackground(fill: .deskBackground, dot: .deskDot, spacing: 30, diameter: 2, scale: scale)
         } content: { scale in
             // Screen points per page point, for everything drawn on the page.
@@ -201,7 +213,9 @@ struct SketchpadView: View {
                     ZStack(alignment: .topLeading) {
                         decorations
 
-                        if isPhone {
+                        if isCoverLayout {
+                            coverControls
+                        } else if isPhone {
                             phoneControls
                         } else {
                             padControls
@@ -213,6 +227,11 @@ struct SketchpadView: View {
                 // 6. Popups cover the whole display, not just the design area.
                 popups(scale: scale)
             }
+        }
+        .onGeometryChange(for: ScreenSpace.self) { proxy in
+            ScreenSpace(size: proxy.size, insets: proxy.safeAreaInsets)
+        } action: { space in
+            screen = space
         }
         .onAppear(perform: startDrawing)
         .task(id: drawingVersion) {
@@ -819,6 +838,11 @@ struct SketchpadView: View {
     /// the right rail, level with the tool). Nil on iPad.
     private func phoneToolCenter(_ tool: Tool) -> CGPoint? {
         guard isPhone, let index = Self.toolOrder.firstIndex(of: tool) else { return nil }
+        if isCoverLayout {
+            let rail = coverLayout.rightRail
+            return CGPoint(x: rail.minX - 2,
+                           y: rail.minY + Self.coverRailPadding + CGFloat(index) * Self.coverToolSlot + 30)
+        }
         return CGPoint(x: Self.phoneRightRail.minX - 2, y: Self.phoneToolRows[index / 2])
     }
 
@@ -826,15 +850,7 @@ struct SketchpadView: View {
     /// Moods and Save on the right; "Draw your day, any way!" on an empty page.
     private var phoneControls: some View {
         ZStack(alignment: .topLeading) {
-            if coloringPage == nil && drawingVersion >= 0 && isPageEmpty {
-                Text("Draw your day, any way!")
-                    .font(.rounded(26, .bold))
-                    .foregroundStyle(Color.inkMuted)
-                    .frame(width: paperFrame.width)
-                    .place(x: paperFrame.minX, y: paperFrame.midY - 50)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-            }
+            emptyPageHint
 
             phoneLeftRail
                 .frame(width: Self.phoneLeftRail.width, height: Self.phoneLeftRail.height)
@@ -854,17 +870,36 @@ struct SketchpadView: View {
         }
     }
 
+    /// iPhone: "Draw your day, any way!" on an empty page.
+    @ViewBuilder
+    private var emptyPageHint: some View {
+        if coloringPage == nil && drawingVersion >= 0 && isPageEmpty {
+            Text("Draw your day, any way!")
+                .font(.rounded(26, .bold))
+                .foregroundStyle(Color.inkMuted)
+                .frame(width: paperFrame.width)
+                .place(x: paperFrame.minX, y: paperFrame.midY - 50)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+    }
+
+    /// iPhone: Main, or Back to My Stories.
+    private var phoneMainButton: some View {
+        ToolButton(
+            title: editing != nil ? "Back" : "Main", size: 60,
+            shape: .percent([48, 52, 46, 54], [54, 46, 52, 48]), tilt: 0
+        ) {
+            icon(editing != nil ? .chevronLeft : .home, size: 28)
+        } action: {
+            saveAndLeave()
+        }
+        .accessibilityLabel(editing != nil ? "Back to My Stories" : "Main page")
+    }
+
     private var phoneLeftRail: some View {
         VStack(spacing: 14) {
-            ToolButton(
-                title: editing != nil ? "Back" : "Main", size: 60,
-                shape: .percent([48, 52, 46, 54], [54, 46, 52, 48]), tilt: 0
-            ) {
-                icon(editing != nil ? .chevronLeft : .home, size: 28)
-            } action: {
-                saveAndLeave()
-            }
-            .accessibilityLabel(editing != nil ? "Back to My Stories" : "Main page")
+            phoneMainButton
 
             PhoneRailDivider()
             undoButton(size: 60)
@@ -903,6 +938,137 @@ struct SketchpadView: View {
             }
             .padding(.bottom, 14)
         }
+    }
+
+    // MARK: - iPhone Duo closed
+
+    /// Screens squarer than this (width ÷ height) get the cover layout: the
+    /// iPhone Duo's cover screen is about 1.45; iPhones are 1.78 to 2.2.
+    private static let coverMaxAspect: CGFloat = 1.6
+    /// The iPhone design's width, at the iPhone Duo cover screen's shape.
+    private static let coverScreenSize = CGSize(width: 1300, height: 894)
+    private static let coverLeftRailWidth: CGFloat = 78
+    private static let coverRightRailWidth: CGFloat = 90
+    /// Each tool's place in the right rail, top to bottom.
+    private static let coverToolSlot: CGFloat = 92
+    private static let coverRailPadding: CGFloat = 14
+
+    private struct CoverLayout {
+        var paper: CGRect
+        /// The left rail's top-left corner; it is only as tall as its buttons.
+        var leftRail: CGPoint
+        var rightRail: CGRect
+    }
+
+    /// The paper as big as fits between the two rails, and the rails right
+    /// beside it, in design points. The rails stay inside the safe area,
+    /// clear of the camera on either side.
+    private var coverLayout: CoverLayout {
+        let size = Self.coverScreenSize
+        let margin: CGFloat = 12
+        let coils: CGFloat = 26   // The spiral sticks out left of the paper.
+        let shadow: CGFloat = 18  // The paper's shadow, and a gap, on its right.
+        let edges = coverSafeEdges()
+        let left = edges.left + margin + Self.coverLeftRailWidth + coils
+        let right = edges.right - margin - Self.coverRightRailWidth - shadow
+        let railHeight = size.height - margin * 2
+
+        // The inner box keeps the page's shape; the border goes round it.
+        let border = Self.paperBorder * 2
+        let pageShape = Self.pageSize.width / Self.pageSize.height
+        let inner = min(right - left - border, (railHeight - 10 - border) * pageShape)
+        let paper = CGRect(
+            x: (left + right - inner - border) / 2,
+            y: (size.height - inner / pageShape - border - 10) / 2,
+            width: inner + border,
+            height: inner / pageShape + border
+        )
+        return CoverLayout(
+            paper: paper,
+            leftRail: CGPoint(x: paper.minX - coils - Self.coverLeftRailWidth, y: margin),
+            rightRail: CGRect(x: paper.maxX + shadow, y: margin,
+                              width: Self.coverRightRailWidth, height: railHeight)
+        )
+    }
+
+    /// The safe area's left and right edges, in the cover layout's design points.
+    private func coverSafeEdges() -> (left: CGFloat, right: CGFloat) {
+        let size = Self.coverScreenSize
+        let whole = screen.wholeSize
+        guard whole.width > 0, whole.height > 0 else { return (0, size.width) }
+        // As `DesignScreen` scales it: centered on the whole screen. The
+        // safe area starts `insets.leading` in from the screen's left edge.
+        let scale = min(whole.width / size.width, whole.height / size.height)
+        let originX = (whole.width - size.width * scale) / 2
+        let left = (screen.insets.leading - originX) / scale
+        let right = (screen.insets.leading + screen.size.width - originX) / scale
+        return (max(left, 0), min(right, size.width))
+    }
+
+    /// Main, undo, redo and the size dots in a rail by the coils; the tools,
+    /// Moods and Save in one column on the paper's other side.
+    private var coverControls: some View {
+        let layout = coverLayout
+
+        return ZStack(alignment: .topLeading) {
+            emptyPageHint
+
+            coverLeftRail
+                .frame(width: Self.coverLeftRailWidth)
+                .fixedSize(horizontal: false, vertical: true)
+                .background(PhoneRailPanel())
+                .place(x: layout.leftRail.x, y: layout.leftRail.y)
+
+            coverRightRail
+                .frame(width: layout.rightRail.width, height: layout.rightRail.height)
+                .background(PhoneRailPanel())
+                .place(x: layout.rightRail.minX, y: layout.rightRail.minY)
+
+            if showingSaved {
+                SavedBadge()
+                    .place(x: paperFrame.midX - SavedBadge.width / 2, y: paperFrame.minY + 20)
+                    .transition(.opacity)
+            }
+        }
+    }
+
+    /// Only as tall as its buttons: shorter while a tool without sizes
+    /// (Text, Fill, Shapes) is in hand.
+    private var coverLeftRail: some View {
+        VStack(spacing: 14) {
+            phoneMainButton
+
+            PhoneRailDivider()
+            undoButton(size: 60)
+            redoButton(size: 60)
+
+            if let size = strokeSizeBinding {
+                Group {
+                    PhoneRailDivider()
+                    StrokeSizeColumn(size: size, color: strokeSizeColor, toolName: strokeToolName)
+                }
+                .transition(.opacity)
+            }
+        }
+        .padding(.vertical, 18)
+    }
+
+    private var coverRightRail: some View {
+        VStack(spacing: 0) {
+            ForEach(Self.toolOrder, id: \.self) { tool in
+                toolButton(tool, size: 60)
+                    .frame(height: Self.coverToolSlot, alignment: .top)
+            }
+
+            PhoneRailDivider()
+            Spacer(minLength: 10)
+
+            VStack(spacing: 10) {
+                moodsButton(size: 60)
+                saveButton(size: 60)
+            }
+        }
+        .padding(.vertical, Self.coverRailPadding)
     }
 
     // MARK: - Buttons
@@ -1108,6 +1274,19 @@ private struct PhoneRailPanel: View {
             .fill(Color.surfaceSoft)
             .overlay(shape.strokeBorder(Color.sky300, lineWidth: 3))
             .accessibilityHidden(true)
+    }
+}
+
+/// The screen's safe area and the insets around it (the camera, the home
+/// indicator), in screen points.
+private nonisolated struct ScreenSpace: Equatable, Sendable {
+    var size: CGSize = .zero
+    var insets = EdgeInsets()
+
+    /// The whole screen, insets included.
+    var wholeSize: CGSize {
+        CGSize(width: size.width + insets.leading + insets.trailing,
+               height: size.height + insets.top + insets.bottom)
     }
 }
 
