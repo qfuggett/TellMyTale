@@ -277,22 +277,42 @@ extension Font.TextStyle {
 // MARK: - Layout
 
 enum Design {
-    /// Running on an iPhone (always landscape). Screens there use the
-    /// iPhone layouts from "Tell My Tale – iPhone landscape".
-    static let isPhone = UIDevice.current.userInterfaceIdiom == .phone
+    /// The device itself is an iPhone (the iPhone Duo too, open or closed).
+    /// Only for what really depends on the device, like its name and its
+    /// buttons. Which layout a screen uses follows `PhoneLayout` instead.
+    static let isPhoneDevice = UIDevice.current.userInterfaceIdiom == .phone
 
     /// Every screen is laid out at this size and scaled to fit the device.
-    /// iPad: 1180 × 820 (iPad Air 11-inch, landscape). iPhone: 1300 × 598,
-    /// the iPhone's shape in the same units, so buttons, faces and text keep
-    /// their iPad sizes and end up about 70% as big on the phone, as in the
-    /// iPhone design. (iPhone design pixels × 1 / 0.7 = these points.)
-    static let screenSize = isPhone ? phoneScreenSize : padScreenSize
+    /// iPad layouts: 1180 × 820 (iPad Air 11-inch, landscape). iPhone
+    /// layouts: 1300 × 598, the iPhone's shape in the same units, so
+    /// buttons, faces and text keep their iPad sizes and end up about 70% as
+    /// big on the phone, as in the iPhone design. (iPhone design pixels ×
+    /// 1 / 0.7 = these points.)
+    static func screenSize(isPhone: Bool) -> CGSize {
+        isPhone ? phoneScreenSize : padScreenSize
+    }
 
     /// "iPhone" or "iPad", for words that name the device.
-    static let deviceName = isPhone ? "iPhone" : "iPad"
+    static let deviceName = isPhoneDevice ? "iPhone" : "iPad"
 
     static let padScreenSize = CGSize(width: 1180, height: 820)
     static let phoneScreenSize = CGSize(width: 1300, height: 598)
+}
+
+/// Whether a view uses the iPhone layouts (from "Tell My Tale – iPhone
+/// landscape") or the iPad ones. It follows the screen's height, not the
+/// device: a short screen (compact height: every iPhone in landscape, and
+/// the iPhone Duo closed) gets the iPhone layouts; a tall one (regular
+/// height: every iPad, and the iPhone Duo open) gets the iPad layouts, so
+/// the Duo's big, nearly square screen is filled. It changes when the Duo
+/// opens or closes.
+///
+///     @PhoneLayout private var isPhone
+@propertyWrapper
+struct PhoneLayout: DynamicProperty {
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+
+    var wrappedValue: Bool { verticalSizeClass != .regular }
 }
 
 // MARK: - Hard "sticker" shadow

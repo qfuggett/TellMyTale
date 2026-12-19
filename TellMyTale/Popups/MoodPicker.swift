@@ -51,6 +51,8 @@ struct MoodPicker: View {
     /// The highlighted tiles. They're only saved when the child taps "DRAW MY DAY!".
     @State private var choices: [Emotions]
 
+    @PhoneLayout private var isPhone
+
     init(
         moods: [Emotions],
         scale: CGFloat,
@@ -70,15 +72,15 @@ struct MoodPicker: View {
         // iPhone (page 2 of the iPhone design): wider and tighter, so it
         // fits the short screen at full size.
         Popup(
-            width: Design.isPhone ? 850 : 720,
-            padding: Design.isPhone
+            width: isPhone ? 850 : 720,
+            padding: isPhone
                 ? EdgeInsets(top: 22, leading: 40, bottom: 28, trailing: 40)
                 : EdgeInsets(top: 36, leading: 40, bottom: 40, trailing: 40),
             fill: .surfaceSoft,
             scale: scale,
             onTapOutside: onClose
         ) {
-            VStack(spacing: Design.isPhone ? 14 : 26) {
+            VStack(spacing: isPhone ? 14 : 26) {
                 HStack(spacing: 16) {
                     Text("Today I felt…")
                         .font(.dialogTitle)
@@ -92,11 +94,11 @@ struct MoodPicker: View {
                 Text("Pick up to \(Story.maxMoods) feelings")
                     .font(.tileLabel)
                     .foregroundStyle(Color.inkSecondary)
-                    .padding(.top, Design.isPhone ? -10 : -14)
+                    .padding(.top, isPhone ? -10 : -14)
 
                 // `Emotions` lists the moods in the design's order:
                 // Happy, Mad, Sad, Excited / Calm, Silly, Scared, Tired.
-                LazyVGrid(columns: columns, spacing: Design.isPhone ? 8 : 16) {
+                LazyVGrid(columns: columns, spacing: isPhone ? 8 : 16) {
                     ForEach(Emotions.allCases, id: \.self) { mood in
                         let isSelected = choices.contains(mood)
                         MoodTile(
@@ -135,6 +137,8 @@ private struct MoodTile: View {
     var isDimmed = false
     let action: () -> Void
 
+    @PhoneLayout private var isPhone
+
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 26)
 
@@ -151,7 +155,7 @@ private struct MoodTile: View {
                     .frame(minHeight: 24)
             }
             // 14 / 8 / 12 inside a 4 pt border.
-            .padding(Design.isPhone
+            .padding(isPhone
                      ? EdgeInsets(top: 10, leading: 12, bottom: 8, trailing: 12)
                      : EdgeInsets(top: 18, leading: 12, bottom: 16, trailing: 12))
             .frame(maxWidth: .infinity)

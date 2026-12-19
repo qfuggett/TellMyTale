@@ -38,7 +38,7 @@ enum SetupGuide: String, Identifiable {
             [
                 "Open Settings, then Accessibility, then Guided Access, and turn it on.",
                 "Tap Passcode Settings and set a Guided Access passcode.",
-                Design.isPhone
+                Design.isPhoneDevice
                     ? "Come back to Tell My Tale. Triple-click the side button, then tap Start."
                     : "Come back to Tell My Tale. Triple-click the top button (or the Home button), then tap Start.",
             ]

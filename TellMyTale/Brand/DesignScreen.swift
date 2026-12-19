@@ -15,9 +15,11 @@ struct DesignScreen<Background: View, Content: View>: View {
     /// Draws the screen content. Receives the design scale.
     @ViewBuilder var content: (CGFloat) -> Content
 
+    @PhoneLayout private var isPhone
+
     var body: some View {
         GeometryReader { proxy in
-            let scale = Design.scale(for: proxy.size)
+            let scale = Design.scale(for: proxy.size, isPhone: isPhone)
             ZStack {
                 background(scale)
                 content(scale)
@@ -30,9 +32,10 @@ struct DesignScreen<Background: View, Content: View>: View {
 }
 
 extension Design {
-    /// How much to scale the 1180 × 820 design to fit `size`.
-    static func scale(for size: CGSize) -> CGFloat {
-        min(size.width / screenSize.width, size.height / screenSize.height)
+    /// How much to scale the iPhone or iPad design to fit `size`.
+    static func scale(for size: CGSize, isPhone: Bool) -> CGFloat {
+        let screenSize = screenSize(isPhone: isPhone)
+        return min(size.width / screenSize.width, size.height / screenSize.height)
     }
 }
 
@@ -41,9 +44,11 @@ extension Design {
 struct DesignScaleReader<Content: View>: View {
     @ViewBuilder var content: (CGFloat) -> Content
 
+    @PhoneLayout private var isPhone
+
     var body: some View {
         GeometryReader { proxy in
-            content(Design.scale(for: proxy.size))
+            content(Design.scale(for: proxy.size, isPhone: isPhone))
                 .frame(width: proxy.size.width, height: proxy.size.height)
         }
         .ignoresSafeArea()
@@ -51,19 +56,31 @@ struct DesignScaleReader<Content: View>: View {
 }
 
 extension View {
-    /// Lays this view out at the 1180 × 820 design size, then scales it by `scale`.
+    /// Lays this view out at the design size (iPhone or iPad), then scales it by `scale`.
     /// Positions inside use design points measured from the top-left.
     func designScaled(_ scale: CGFloat) -> some View {
-        let size = Design.screenSize
-        return frame(width: size.width, height: size.height, alignment: .topLeading)
-            .scaleEffect(scale, anchor: .topLeading)
-            .frame(width: size.width * scale, height: size.height * scale, alignment: .topLeading)
+        modifier(DesignScaled(scale: scale))
     }
 
     /// Places this view with its top-left corner at `(x, y)` in design points.
     func place(x: CGFloat, y: CGFloat) -> some View {
         frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .offset(x: x, y: y)
+    }
+}
+
+/// See `designScaled(_:)`. The design size follows `PhoneLayout`.
+private struct DesignScaled: ViewModifier {
+    let scale: CGFloat
+
+    @PhoneLayout private var isPhone
+
+    func body(content: Content) -> some View {
+        let size = Design.screenSize(isPhone: isPhone)
+        content
+            .frame(width: size.width, height: size.height, alignment: .topLeading)
+            .scaleEffect(scale, anchor: .topLeading)
+            .frame(width: size.width * scale, height: size.height * scale, alignment: .topLeading)
     }
 }
 
@@ -136,8 +153,10 @@ extension View {
 
 extension Design {
     /// iPhone: how much to shrink a screen laid out in iPad points (For
-    /// Parents), so it matches the iPhone design. 1 on iPad.
+    /// Parents), so it matches the iPhone design. 1 on iPad. Goes by the
+    /// device, not `PhoneLayout`: the iPhone Duo's open screen is only about
+    /// 950 points wide, too narrow for For Parents at iPad size.
     static func phoneZoom(for width: CGFloat) -> CGFloat {
-        isPhone ? min(1, width / phoneScreenSize.width) : 1
+        isPhoneDevice ? min(1, width / phoneScreenSize.width) : 1
     }
 }

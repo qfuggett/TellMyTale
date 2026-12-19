@@ -17,6 +17,8 @@ struct StoryBook<Left: View, Right: View>: View {
     @ViewBuilder var left: Left
     @ViewBuilder var right: Right
 
+    @PhoneLayout private var isPhone
+
     var body: some View {
         let cover = RoundedRectangle(cornerRadius: 28)
         let edge = RoundedRectangle(cornerRadius: 26)
@@ -29,7 +31,7 @@ struct StoryBook<Left: View, Right: View>: View {
         .padding(14)
         // Shorter on iPhone, clear of the camera on the left (page 4 of the
         // iPhone design).
-        .frame(width: Design.isPhone ? 1107 : 1120, height: Design.isPhone ? 476 : 704)
+        .frame(width: isPhone ? 1107 : 1120, height: isPhone ? 476 : 704)
         .background(cover.fill(Color.navy900))
         // Page edges peeking out under the cover.
         .background {

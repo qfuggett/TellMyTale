@@ -21,9 +21,11 @@ struct AllStoriesView: View {
     /// The story open in the Sketchpad to be changed, by its place in `stories`.
     @State private var editingStory: Int?
 
+    @PhoneLayout private var isPhone
+
     /// iPhone pages are shorter: two rows of three on each page.
-    private static let perSpread = Design.isPhone ? 12 : 15
-    private static let perLeftPage = Design.isPhone ? 6 : 9
+    private var perSpread: Int { isPhone ? 12 : 15 }
+    private var perLeftPage: Int { isPhone ? 6 : 9 }
 
     var body: some View {
         // Stories are saved in order, so the list is already oldest first.
@@ -44,7 +46,7 @@ struct AllStoriesView: View {
                 index: Binding(get: { openStory }, set: { self.openStory = $0 }),
                 onBack: {
                     // Back to the spread holding the story last shown.
-                    spread = openStory / Self.perSpread
+                    spread = openStory / perSpread
                     self.openStory = nil
                 },
                 onEdit: { editingStory = $0 }
@@ -55,12 +57,12 @@ struct AllStoriesView: View {
     }
 
     private func storybook(_ stories: [Story]) -> some View {
-        let spreadCount = max(1, (stories.count + Self.perSpread - 1) / Self.perSpread)
+        let spreadCount = max(1, (stories.count + perSpread - 1) / perSpread)
         let shown = min(spread, spreadCount - 1)
-        let first = shown * Self.perSpread
-        let onSpread = Array(stories[first..<min(first + Self.perSpread, stories.count)])
-        let left = Array(onSpread.prefix(Self.perLeftPage))
-        let right = Array(onSpread.dropFirst(Self.perLeftPage))
+        let first = shown * perSpread
+        let onSpread = Array(stories[first..<min(first + perSpread, stories.count)])
+        let left = Array(onSpread.prefix(perLeftPage))
+        let right = Array(onSpread.dropFirst(perLeftPage))
 
         return DesignScreen { scale in
             DottedBackground(fill: .deskBackground, dot: .deskDot, spacing: 30, diameter: 2, scale: scale)
@@ -81,7 +83,7 @@ struct AllStoriesView: View {
                     page(number: shown * 2 + 2) {
                         if !onSpread.isEmpty {
                             pageHeader(title: nil, detail: Self.dayRange(onSpread))
-                            grid(right, firstIndex: first + Self.perLeftPage)
+                            grid(right, firstIndex: first + perLeftPage)
                         }
                     }
                     .overlay(alignment: .bottomTrailing) {
@@ -91,7 +93,7 @@ struct AllStoriesView: View {
                     }
                 }
             }
-            .padding(Design.isPhone
+            .padding(isPhone
                      ? EdgeInsets(top: 14, leading: 96, bottom: 14, trailing: 96)
                      : EdgeInsets(top: 18, leading: 30, bottom: 20, trailing: 30))
             .designScaled(scale)
@@ -187,7 +189,7 @@ struct AllStoriesView: View {
                 Button {
                     openStory = index
                 } label: {
-                    StoryCard(story: story, position: index % Self.perSpread)
+                    StoryCard(story: story, position: index % perSpread)
                 }
                 .buttonStyle(PressFadeStyle())
                 .accessibilityHint("Opens this story")

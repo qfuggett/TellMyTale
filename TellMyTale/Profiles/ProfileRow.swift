@@ -22,10 +22,12 @@ struct ProfileRowLayout: Layout {
     /// Where the first child stands: under the "S" of Sketchpad. See
     /// `sketchpadSCenter(for:)`.
     let firstKidCenter: CGFloat
+    /// The iPhone layout's row, from the Main Page's `PhoneLayout`.
+    let isPhone: Bool
 
     /// Centers of the tiles above: Coloring Book, My Stories.
-    private static let cardCenter: CGFloat = Design.isPhone ? 650 : 590
-    private static let forParentsCenter: CGFloat = Design.isPhone ? 917 : 927
+    private var cardCenter: CGFloat { isPhone ? 650 : 590 }
+    private var forParentsCenter: CGFloat { isPhone ? 917 : 927 }
     /// How many children stand left of the New Profile card.
     private static let leftGroupSize = 3
     /// Room for each child, at most.
@@ -42,9 +44,9 @@ struct ProfileRowLayout: Layout {
     }
 
     private func placement(cardWidth: CGFloat, forParentsWidth: CGFloat) -> Placement {
-        let parentsLeft = Self.forParentsCenter - forParentsWidth / 2 - Self.gap
-        let cardLeft = Self.cardCenter - cardWidth / 2 - Self.gap
-        let cardRight = Self.cardCenter + cardWidth / 2 + Self.gap
+        let parentsLeft = forParentsCenter - forParentsWidth / 2 - Self.gap
+        let cardLeft = cardCenter - cardWidth / 2 - Self.gap
+        let cardRight = cardCenter + cardWidth / 2 + Self.gap
         let firstLeft = firstKidCenter - Self.maxPillHalf
 
         // Each child's center, group (0: left of the card, 1: right of it)
@@ -56,7 +58,7 @@ struct ProfileRowLayout: Layout {
         if hasCard {
             let leftCount = min(kidCount, Self.leftGroupSize)
             // iPhone: centered under Sketchpad, since the row is shorter.
-            let leftStart = Design.isPhone
+            let leftStart = isPhone
                 ? firstKidCenter - CGFloat(leftCount - 1) / 2 * Self.maxSlot
                 : firstKidCenter
             for index in 0..<leftCount {
@@ -80,7 +82,7 @@ struct ProfileRowLayout: Layout {
         } else {
             // Seven children: one row from under Sketchpad to For Parents
             // (on iPhone from the left edge, clear of the camera).
-            let first = Design.isPhone ? 230 : firstKidCenter
+            let first = isPhone ? 230 : firstKidCenter
             let count = CGFloat(max(kidCount, 1))
             let slot = min(Self.maxSlot, (parentsLeft - first) / (count - 0.5))
             for index in 0..<kidCount {
@@ -136,7 +138,7 @@ struct ProfileRowLayout: Layout {
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let measured = sizes(subviews)
         let heights = measured.kids.map(\.height) + [measured.card?.height ?? 0, measured.forParents.height]
-        return CGSize(width: Design.screenSize.width, height: heights.max() ?? 0)
+        return CGSize(width: Design.screenSize(isPhone: isPhone).width, height: heights.max() ?? 0)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
@@ -154,9 +156,9 @@ struct ProfileRowLayout: Layout {
             place(index, centerX: measured.placement.centers[index], size: measured.kids[index])
         }
         if let card = measured.card {
-            place(kidCount, centerX: Self.cardCenter, size: card)
+            place(kidCount, centerX: cardCenter, size: card)
         }
-        place(kidCount + (hasCard ? 1 : 0), centerX: Self.forParentsCenter, size: measured.forParents)
+        place(kidCount + (hasCard ? 1 : 0), centerX: forParentsCenter, size: measured.forParents)
     }
 }
 
@@ -169,19 +171,21 @@ struct KidButton: View {
     let isCurrent: Bool
     let action: () -> Void
 
+    @PhoneLayout private var isPhone
+
     var body: some View {
         Button(action: action) {
-            VStack(spacing: Design.isPhone ? 4 : 8) {
+            VStack(spacing: isPhone ? 4 : 8) {
                 Image(profile.character.art)
                     .resizable()
                     .scaledToFit()
                     // Smaller on iPhone, where the row is shorter.
-                    .frame(width: Design.isPhone ? 56 : 78, height: Design.isPhone ? 100 : 140)
+                    .frame(width: isPhone ? 56 : 78, height: isPhone ? 100 : 140)
                     // Over the head, outside the layout, so the row stays
                     // as tall as For Parents.
                     .overlay(alignment: .top) {
                         if isCurrent {
-                            CurrentStar().offset(y: Design.isPhone ? -26 : -32)
+                            CurrentStar().offset(y: isPhone ? -26 : -32)
                         }
                     }
 
@@ -207,13 +211,15 @@ struct KidButton: View {
 struct NewProfileCard: View {
     let action: () -> Void
 
+    @PhoneLayout private var isPhone
+
     var body: some View {
         AppTileButton(
             title: "New Profile",
             art: .tileNewProfile,
-            tileSize: Design.isPhone ? CGSize(width: 92, height: 92) : CGSize(width: 119, height: 115),
-            pillSize: Design.isPhone ? CGSize(width: 194, height: 41) : CGSize(width: 137, height: 35),
-            width: Design.isPhone ? 194 : 137,
+            tileSize: isPhone ? CGSize(width: 92, height: 92) : CGSize(width: 119, height: 115),
+            pillSize: isPhone ? CGSize(width: 194, height: 41) : CGSize(width: 137, height: 35),
+            width: isPhone ? 194 : 137,
             action: action
         )
         .accessibilityLabel("Create a New Profile")

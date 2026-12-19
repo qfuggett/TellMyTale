@@ -82,14 +82,17 @@ struct SketchpadView: View {
     @Environment(ParentSettings.self) private var settings
     @Environment(DrawingTimeKeeper.self) private var drawingTime
     @Environment(\.scenePhase) private var scenePhase
+    @PhoneLayout private var isPhone
 
     // Layout, in design points. iPad: the Main button sits above the paper's
     // top-left corner; the paper fills the rest of the height. iPhone (page 3
     // of the iPhone design): a tool rail on each side and the paper between.
     private static let mainButtonOrigin = CGPoint(x: 22, y: 16)
-    private static let paperFrame = Design.isPhone
-        ? CGRect(x: 239, y: 20, width: 784, height: 557)
-        : CGRect(x: 22, y: 88, width: 1000, height: 710)
+    private var paperFrame: CGRect {
+        isPhone
+            ? CGRect(x: 239, y: 20, width: 784, height: 557)
+            : CGRect(x: 22, y: 88, width: 1000, height: 710)
+    }
     private static let paperShape = HandDrawnShape.points([18, 30, 22, 34], [30, 18, 34, 22])
     private static let paperBorder: CGFloat = 4
 
@@ -98,12 +101,12 @@ struct SketchpadView: View {
             DottedBackground(fill: .deskBackground, dot: .deskDot, spacing: 30, diameter: 2, scale: scale)
         } content: { scale in
             // Screen points per page point, for everything drawn on the page.
-            let zoom = scale * Self.pageFactor
+            let zoom = scale * pageFactor
             ZStack {
                 ZStack(alignment: .topLeading) {
                     // 1. Paper, drawn at design size and scaled.
                     ZStack(alignment: .topLeading) {
-                        paper.place(x: Self.paperFrame.minX, y: Self.paperFrame.minY)
+                        paper.place(x: paperFrame.minX, y: paperFrame.minY)
                     }
                     .designScaled(scale)
 
@@ -198,7 +201,7 @@ struct SketchpadView: View {
                     ZStack(alignment: .topLeading) {
                         decorations
 
-                        if Design.isPhone {
+                        if isPhone {
                             phoneControls
                         } else {
                             padControls
@@ -249,18 +252,18 @@ struct SketchpadView: View {
 
             if let size = strokeSizeBinding {
                 StrokeSizePicker(size: size, color: strokeSizeColor, toolName: strokeToolName)
-                    .place(x: Self.paperFrame.maxX - StrokeSizePicker.width, y: Self.mainButtonOrigin.y)
+                    .place(x: paperFrame.maxX - StrokeSizePicker.width, y: Self.mainButtonOrigin.y)
                     .transition(.opacity)
             }
 
             if showingSaved {
                 SavedBadge()
-                    .place(x: Self.paperFrame.midX - SavedBadge.width / 2, y: Self.mainButtonOrigin.y)
+                    .place(x: paperFrame.midX - SavedBadge.width / 2, y: Self.mainButtonOrigin.y)
                     .transition(.opacity)
             }
 
             toolRail
-                .frame(width: 120, height: Design.screenSize.height)
+                .frame(width: 120, height: Design.screenSize(isPhone: isPhone).height)
                 .place(x: 1040, y: 0)
         }
     }
@@ -283,7 +286,7 @@ struct SketchpadView: View {
                 title: tool == .fill ? "Fill color" : (tool == .pencil ? "Pencil color" : "Brush color"),
                 color: tool == .fill ? fillColor : (tool == .pencil ? pencilColor : brushColor),
                 scale: scale,
-                pointingAt: Self.phoneToolCenter(tool)
+                pointingAt: phoneToolCenter(tool)
             ) {
                 setColorPopup(nil)
             } onPick: { color in
@@ -298,7 +301,7 @@ struct SketchpadView: View {
         }
 
         if showingShapePicker {
-            ShapePicker(scale: scale, pointingAt: Self.phoneToolCenter(.shapes)) {
+            ShapePicker(scale: scale, pointingAt: phoneToolCenter(.shapes)) {
                 setShapePicker(shown: false)
             } onPick: { kind in
                 addShape(kind)
@@ -312,7 +315,7 @@ struct SketchpadView: View {
                 words: words,
                 canRemove: textItems.contains { $0.id == words.id },
                 scale: scale,
-                pointingAt: Self.phoneToolCenter(.text)
+                pointingAt: phoneToolCenter(.text)
             ) {
                 setTextEntry(nil)
             } onDone: { text, color, size in
@@ -672,7 +675,7 @@ struct SketchpadView: View {
         return shape
             .fill(Color.paper)
             .overlay(shape.strokeBorder(Color.navy900, lineWidth: Self.paperBorder))
-            .frame(width: Self.paperFrame.width, height: Self.paperFrame.height)
+            .frame(width: paperFrame.width, height: paperFrame.height)
             .background(shape.fill(Color.paperShadow).offset(x: 8, y: 10))
             .accessibilityHidden(true)
     }
@@ -684,15 +687,15 @@ struct SketchpadView: View {
 
     /// Design points per page point: 1 on iPad, where the paper's inner box
     /// is the page; less on iPhone, where the paper is smaller.
-    private static var pageFactor: CGFloat {
-        (paperFrame.width - paperBorder * 2) / pageSize.width
+    private var pageFactor: CGFloat {
+        (paperFrame.width - Self.paperBorder * 2) / Self.pageSize.width
     }
 
     private func drawingCanvas(scale: CGFloat) -> some View {
         onPage(scale: scale) {
             DrawingCanvas(
                 canvasView: canvasView, tool: pencilKitTool, pageSize: Self.pageSize,
-                zoom: scale * Self.pageFactor,
+                zoom: scale * pageFactor,
                 isErasing: selectedTool == .eraser,
                 onEraseSwipe: eraseFill
             ) {
@@ -706,7 +709,7 @@ struct SketchpadView: View {
     /// isn't scaled like the rest so it stays sharp; it's drawn at `scale`.
     private func onPage(scale: CGFloat, @ViewBuilder _ content: () -> some View) -> some View {
         // The paper's inner box: its corner radii shrink by the border width.
-        let inner = Self.paperFrame.insetBy(dx: Self.paperBorder, dy: Self.paperBorder)
+        let inner = paperFrame.insetBy(dx: Self.paperBorder, dy: Self.paperBorder)
         let innerShape = HandDrawnShape.points(
             [14, 26, 18, 30].map { $0 * scale },
             [26, 14, 30, 18].map { $0 * scale }
@@ -744,7 +747,7 @@ struct SketchpadView: View {
     // MARK: - Decorations
 
     private var decorations: some View {
-        let paper = Self.paperFrame
+        let paper = paperFrame
 
         return ZStack(alignment: .topLeading) {
             // Navy coils, or silver in Dark Mode so they show on the navy desk.
@@ -752,7 +755,7 @@ struct SketchpadView: View {
             // Nudged down 10 pt so the 14th is fully clipped and the rest sit
             // roughly centered on the paper's edge.
             // Smaller on iPhone, with the paper.
-            let k = Self.pageFactor
+            let k = pageFactor
             Image(.spiralBinding)
                 .resizable()
                 .frame(width: 70 * k, height: 776 * k)
@@ -814,9 +817,9 @@ struct SketchpadView: View {
 
     /// iPhone: where a tool's popup points, in design points (just left of
     /// the right rail, level with the tool). Nil on iPad.
-    private static func phoneToolCenter(_ tool: Tool) -> CGPoint? {
-        guard Design.isPhone, let index = toolOrder.firstIndex(of: tool) else { return nil }
-        return CGPoint(x: phoneRightRail.minX - 2, y: phoneToolRows[index / 2])
+    private func phoneToolCenter(_ tool: Tool) -> CGPoint? {
+        guard isPhone, let index = Self.toolOrder.firstIndex(of: tool) else { return nil }
+        return CGPoint(x: Self.phoneRightRail.minX - 2, y: Self.phoneToolRows[index / 2])
     }
 
     /// iPhone: Main, undo, redo and the size dots on the left; the tools,
@@ -827,8 +830,8 @@ struct SketchpadView: View {
                 Text("Draw your day, any way!")
                     .font(.rounded(26, .bold))
                     .foregroundStyle(Color.inkMuted)
-                    .frame(width: Self.paperFrame.width)
-                    .place(x: Self.paperFrame.minX, y: Self.paperFrame.midY - 50)
+                    .frame(width: paperFrame.width)
+                    .place(x: paperFrame.minX, y: paperFrame.midY - 50)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
@@ -845,7 +848,7 @@ struct SketchpadView: View {
 
             if showingSaved {
                 SavedBadge()
-                    .place(x: Self.paperFrame.midX - SavedBadge.width / 2, y: Self.paperFrame.minY + 20)
+                    .place(x: paperFrame.midX - SavedBadge.width / 2, y: paperFrame.minY + 20)
                     .transition(.opacity)
             }
         }
@@ -1211,22 +1214,24 @@ struct BrushColorWheel: View {
         Crayon(name: "White", color: .white),
     ]
 
+    @PhoneLayout private var isPhone
+
     /// A little tighter on iPhone (pages 13–15 of the iPhone design).
-    private static let cell: CGFloat = Design.isPhone ? 66 : 72
-    private static let gap: CGFloat = Design.isPhone ? 14 : 20
-    private let columns = Array(repeating: GridItem(.fixed(cell), spacing: gap), count: 6)
+    private var cell: CGFloat { isPhone ? 66 : 72 }
+    private var gap: CGFloat { isPhone ? 14 : 20 }
+    private var columns: [GridItem] { Array(repeating: GridItem(.fixed(cell), spacing: gap), count: 6) }
 
     var body: some View {
         Popup(
-            width: Design.isPhone ? 570 : 640,
-            padding: Design.isPhone
+            width: isPhone ? 570 : 640,
+            padding: isPhone
                 ? EdgeInsets(top: 26, leading: 36, bottom: 32, trailing: 36)
                 : EdgeInsets(top: 36, leading: 44, bottom: 40, trailing: 44),
             scale: scale,
             pointingAt: pointingAt,
             onTapOutside: onClose
         ) {
-            VStack(spacing: Design.isPhone ? 20 : 26) {
+            VStack(spacing: isPhone ? 20 : 26) {
                 HStack(spacing: 16) {
                     Text(title)
                         .font(.dialogTitle)
@@ -1237,7 +1242,7 @@ struct BrushColorWheel: View {
                     PopupCloseButton(bordered: true, action: onClose)
                 }
 
-                LazyVGrid(columns: columns, spacing: Self.gap) {
+                LazyVGrid(columns: columns, spacing: gap) {
                     ForEach(Self.crayons) { crayon in
                         CrayonButton(crayon: crayon, isSelected: crayon.color == color) {
                             onPick(crayon.color)
@@ -1256,13 +1261,15 @@ private struct CrayonButton: View {
     let isSelected: Bool
     let action: () -> Void
 
+    @PhoneLayout private var isPhone
+
     var body: some View {
         Button(action: action) {
             Circle()
                 .fill(crayon.color)
                 .overlay(Circle().strokeBorder(Color.outline, lineWidth: 3))
-                .frame(width: Design.isPhone ? 54 : 60, height: Design.isPhone ? 54 : 60)
-                .frame(width: Design.isPhone ? 66 : 72, height: Design.isPhone ? 66 : 72)
+                .frame(width: isPhone ? 54 : 60, height: isPhone ? 54 : 60)
+                .frame(width: isPhone ? 66 : 72, height: isPhone ? 66 : 72)
                 .overlay {
                     if isSelected {
                         Circle().strokeBorder(Color.orange500, lineWidth: 5)

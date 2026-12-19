@@ -192,8 +192,10 @@ struct ProfileActionsPopup: View {
     let onEdit: () -> Void
     let onDelete: () -> Void
 
+    @PhoneLayout private var isPhone
+
     var body: some View {
-        if Design.isPhone {
+        if isPhone {
             phoneBody
         } else {
             padBody

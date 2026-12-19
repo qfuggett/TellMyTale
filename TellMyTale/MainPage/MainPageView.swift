@@ -17,6 +17,7 @@ struct MainPageView: View {
 
     @Environment(ProfilesManager.self) private var profiles
     @Environment(\.dynamicTypeSize) private var typeSize
+    @PhoneLayout private var isPhone
     @State private var popup: ProfilePopup?
 
     /// The profile popups, one at a time.
@@ -49,10 +50,10 @@ struct MainPageView: View {
                 // Centered on the screen (x 370 at the default text size),
                 // so it stays centered when larger text makes it wider.
                 TitleBanner()
-                    .frame(width: Design.screenSize.width)
-                    .place(x: 0, y: Design.isPhone ? 26 : 42)
+                    .frame(width: Design.screenSize(isPhone: isPhone).width)
+                    .place(x: 0, y: isPhone ? 26 : 42)
 
-                if Design.isPhone {
+                if isPhone {
                     phoneRows
                 } else {
                     padRows
@@ -131,7 +132,8 @@ struct MainPageView: View {
         ProfileRowLayout(
             kidCount: profiles.profiles.count,
             hasCard: profiles.canAddProfile,
-            firstKidCenter: firstKidCenter
+            firstKidCenter: firstKidCenter,
+            isPhone: isPhone
         ) {
             ForEach(profiles.profiles) { profile in
                 KidButton(profile: profile, isCurrent: profile.id == profiles.currentID) {
@@ -147,10 +149,10 @@ struct MainPageView: View {
                 title: "For Parents",
                 art: .tileForParents,
                 style: .settings,
-                tileSize: Design.isPhone ? CGSize(width: 92, height: 92) : CGSize(width: 119, height: 115),
-                pillSize: Design.isPhone ? CGSize(width: 194, height: 41) : CGSize(width: 137, height: 35),
+                tileSize: isPhone ? CGSize(width: 92, height: 92) : CGSize(width: 119, height: 115),
+                pillSize: isPhone ? CGSize(width: 194, height: 41) : CGSize(width: 137, height: 35),
                 isLocked: true,
-                width: Design.isPhone ? 194 : 137,
+                width: isPhone ? 194 : 137,
                 action: onOpenForParents
             )
         }
@@ -273,7 +275,7 @@ struct MainPageView: View {
     /// Decorative doodles, hidden from VoiceOver.
     private var doodles: some View {
         ZStack(alignment: .topLeading) {
-            if Design.isPhone {
+            if isPhone {
                 // In the corners, clear of the iPhone's camera on the left.
                 doodle(.doodleStar, width: 63, height: 63).place(x: 129, y: 35)
                 doodle(.doodleSquiggle, width: 109, height: 45).place(x: 1054, y: 48)

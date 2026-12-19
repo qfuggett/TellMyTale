@@ -38,6 +38,8 @@ struct Popup<Content: View>: View {
     /// The top of the on-screen keyboard, in screen points, while it shows.
     @State private var keyboardTop: CGFloat?
 
+    @PhoneLayout private var isPhone
+
     var body: some View {
         GeometryReader { proxy in
             let screen = proxy.size
@@ -69,7 +71,7 @@ struct Popup<Content: View>: View {
         }
         .ignoresSafeArea()
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
-            guard Design.isPhone,
+            guard isPhone,
                   let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
             withAnimation(.easeOut(duration: 0.2)) { keyboardTop = frame.minY }
         }
@@ -106,7 +108,7 @@ struct Popup<Content: View>: View {
     private func place(on screen: CGSize) -> Placement {
         let size = cardSize == .zero ? CGSize(width: width, height: 0) : cardSize
 
-        guard Design.isPhone else {
+        guard isPhone else {
             // iPad: centered, or `top` from the top, at the design scale.
             let y = top.map { $0 * scale + size.height * scale / 2 } ?? screen.height / 2
             return Placement(scale: scale, center: CGPoint(x: screen.width / 2, y: y))
@@ -128,7 +130,8 @@ struct Popup<Content: View>: View {
         guard let pointingAt, keyboard == 0 else {
             return Placement(scale: fitted, center: center)
         }
-        let canvas = CGSize(width: Design.screenSize.width * scale, height: Design.screenSize.height * scale)
+        let designSize = Design.screenSize(isPhone: isPhone)
+        let canvas = CGSize(width: designSize.width * scale, height: designSize.height * scale)
         let tip = CGPoint(x: (screen.width - canvas.width) / 2 + pointingAt.x * scale,
                           y: (screen.height - canvas.height) / 2 + pointingAt.y * scale)
         let arrow = Self.arrowLength * fitted
